@@ -18,14 +18,23 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
-import random, logging, numpy
+import logging
+import random
 
-import bpy, bmesh, mathutils  # pylint: disable=import-error
+import bmesh
+import bpy
+import mathutils  # pylint: disable=import-error
+import numpy
 
 from . import fit_calc, hair, utils
 
 logger = logging.getLogger(__name__)
-special_groups = {"corrective_smooth", "corrective_smooth_inv", "preserve_volume", "preserve_volume_inv"}
+special_groups = {
+    "corrective_smooth",
+    "corrective_smooth_inv",
+    "preserve_volume",
+    "preserve_volume_inv",
+}
 
 
 def masking_enabled(asset):
@@ -77,12 +86,16 @@ def get_cast_points(bmin: numpy.ndarray, bmax: numpy.ndarray):
     points = numpy.vstack((center - size, center, center + size))
     return [
         mathutils.Vector((points[x][0], points[y][1], points[z][2]))
-        for x in range(3) for y in range(3) for z in range(3)
+        for x in range(3)
+        for y in range(3)
+        for z in range(3)
         if x != 1 or y != 1 or z != 1
     ]
 
 
-def calculate_mask(char_geom: fit_calc.Geometry, bvh_asset, match_func=lambda _idx, _co: True):
+def calculate_mask(
+    char_geom: fit_calc.Geometry, bvh_asset, match_func=lambda _idx, _co: True
+):
     cast_points = get_cast_points(*char_geom.bbox)
     bvh_char = char_geom.bvh
 
@@ -132,7 +145,7 @@ def add_mask(obj, vg_name, verts):
     if not verts:
         return
     vg = obj.vertex_groups.new(name=vg_name)
-    vg.add(list(verts), 1, 'REPLACE')
+    vg.add(list(verts), 1, "REPLACE")
     for mod in obj.modifiers:
         if mod.name == vg_name and mod.type == "MASK":
             break
@@ -143,8 +156,8 @@ def add_mask(obj, vg_name, verts):
 
 
 def obj_bbox(obj):
-    bbox_min = mathutils.Vector((obj.bound_box[0]))
-    bbox_max = mathutils.Vector((obj.bound_box[0]))
+    bbox_min = mathutils.Vector(obj.bound_box[0])
+    bbox_max = mathutils.Vector(obj.bound_box[0])
     for v in obj.bound_box[1:]:
         for i in range(3):
             bbox_min[i] = min(bbox_min[i], v[i])
@@ -196,10 +209,14 @@ class Fitter(hair.HairFitter):
 
         bbox = afd.geom.bbox
         add_mask(
-            self.mcore.obj, vg_name,
+            self.mcore.obj,
+            vg_name,
             calculate_mask(
-                self.get_char_geom(afd), afd.geom.bvh,
-                lambda _, co: bbox_match(co, bbox)))
+                self.get_char_geom(afd),
+                afd.geom.bvh,
+                lambda _, co: bbox_match(co, bbox),
+            ),
+        )
 
     def recalc_comb_mask(self):
         t = utils.Timer()
@@ -227,7 +244,9 @@ class Fitter(hair.HairFitter):
 
         char_geom = self.geom
         if morph_cnt > 0:
-            char_geom = fit_calc.geom_morph(char_geom, *(afd.morph for afd in assets if afd.morph is not None))
+            char_geom = fit_calc.geom_morph(
+                char_geom, *(afd.morph for afd in assets if afd.morph is not None)
+            )
             diff = char_geom.verts - self.geom.verts
 
         bboxes = []
@@ -239,7 +258,7 @@ class Fitter(hair.HairFitter):
                     if afd.morph:
                         cur_diff = afd.morph.apply(cur_diff.copy())
                     fitted_diff = afd.binding.fit(cur_diff)
-                    if (fitted_diff ** 2).sum(1).max() > 0.001:
+                    if (fitted_diff**2).sum(1).max() > 0.001:
                         bboxes.append(fit_to_bmesh(bm, afd, fitted_diff))
                         continue
 
@@ -303,11 +322,19 @@ class Fitter(hair.HairFitter):
             raise Exception("Tried to self-transfer weights")
         if self.mcore.alt_topo:
             if self.transfer_calc is None:
-                self.transfer_calc = fit_calc.FitCalculator(fit_calc.geom_mesh(self.mcore.obj.data), self)
+                self.transfer_calc = fit_calc.FitCalculator(
+                    fit_calc.geom_mesh(self.mcore.obj.data), self
+                )
             calc = self.transfer_calc
         else:
             calc = self
-        calc.transfer_weights(afd, zip(*utils.vg_weights_to_arrays(self.mcore.obj, lambda name: name in vgs)))
+        calc.transfer_weights(
+            afd,
+            zip(
+                *utils.vg_weights_to_arrays(self.mcore.obj, lambda name: name in vgs),
+                strict=False,
+            ),
+        )
 
     def _transfer_armature(self, afd: fit_calc.AssetFitData):
         existing = set()
@@ -330,7 +357,10 @@ class Fitter(hair.HairFitter):
         t = utils.Timer()
         source = bpy.context.window_manager.charmorph_ui.fitting_weights
         if afd.conf.fold and afd.conf.fold.wmorph:
-            afd = self._get_asset_data(afd.obj, fit_calc.geom_morph(self._get_fold_geom(afd), afd.conf.fold.wmorph))
+            afd = self._get_asset_data(
+                afd.obj,
+                fit_calc.geom_morph(self._get_fold_geom(afd), afd.conf.fold.wmorph),
+            )
 
         if source == "ORIG":
             self._transfer_weights_orig(afd)
@@ -360,7 +390,11 @@ class Fitter(hair.HairFitter):
         self.transfer_calc = None
 
     def _get_target(self, asset):
-        return utils.get_target(asset) if asset.data is self.mcore.obj.data else get_fitting_shapekey(asset)
+        return (
+            utils.get_target(asset)
+            if asset.data is self.mcore.obj.data
+            else get_fitting_shapekey(asset)
+        )
 
     def fit(self, afd):
         if not afd:
@@ -431,7 +465,7 @@ class Fitter(hair.HairFitter):
                 continue
             if self.mcore.char.assets.get(asset.name) is asset:
                 obj.data["charmorph_asset"] = asset.name
-            #if ui.fitting_transforms: # Make apply_transforms after import disablable???
+            # if ui.fitting_transforms: # Make apply_transforms after import disablable???
             utils.apply_transforms(obj)
             objs.append(obj)
         self.fit_new(objs)
@@ -442,8 +476,9 @@ class Fitter(hair.HairFitter):
     def _get_children(self):
         if self.children is None:
             self.children = [
-                self._get_asset_data(obj) for obj in self.mcore.obj.children
-                if obj.type == "MESH" and 'charmorph_fit_id' in obj.data
+                self._get_asset_data(obj)
+                for obj in self.mcore.obj.children
+                if obj.type == "MESH" and "charmorph_fit_id" in obj.data
             ]
         return self.children
 
@@ -451,7 +486,7 @@ class Fitter(hair.HairFitter):
         try:
             if self.children:
                 for child in self.children:
-                    if 'charmorph_fit_id' not in child.obj.data:
+                    if "charmorph_fit_id" not in child.obj.data:
                         self.children = None
                         break
         except ReferenceError:  # can happen if some of the assets were deleted

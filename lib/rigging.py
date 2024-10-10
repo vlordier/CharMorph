@@ -18,10 +18,16 @@
 #
 # Copyright (C) 2020-2021 Michael Vigovsky
 
-import typing, logging, math, os
+import logging
+import math
+import os
+import typing
 
-import bpy                                   # pylint: disable=import-error
-from mathutils import Vector, Quaternion     # pylint: disable=import-error, no-name-in-module
+import bpy  # pylint: disable=import-error
+from mathutils import (  # pylint: disable=import-error, no-name-in-module
+    Quaternion,
+    Vector,
+)
 
 from . import sliding_joints, utils
 
@@ -59,7 +65,10 @@ def attach_rig(morpher, rig):
     mod.use_vertex_groups = True
     mod.object = rig
     utils.reposition_armature_modifier(obj)
-    if "preserve_volume" in obj.vertex_groups or "preserve_volume_inv" in obj.vertex_groups:
+    if (
+        "preserve_volume" in obj.vertex_groups
+        or "preserve_volume_inv" in obj.vertex_groups
+    ):
         mod2 = obj.modifiers.new("charmorph_rig_pv", "ARMATURE")
         mod2.use_vertex_groups = True
         mod2.use_deform_preserve_volume = True
@@ -167,7 +176,9 @@ rig_errors = {}
 if hasattr(bpy.ops, "arp") and "match_to_rig" in dir(bpy.ops.arp):
     handlers["arp"] = ArpRigHandler
 else:
-    rig_errors["arp"] = "Auto-Rig Pro addon is not found. You need to install it to use this rig."
+    rig_errors["arp"] = (
+        "Auto-Rig Pro addon is not found. You need to install it to use this rig."
+    )
 
 
 def bb_prev_roll(bone):
@@ -273,7 +284,7 @@ class Rigger:
                 continue
             item = [0, Vector()]
             self.jdata[name] = item
-            for i, weight in zip(idx, weights):
+            for i, weight in zip(idx, weights, strict=False):
                 item[0] += weight
                 item[1] += Vector(verts[i]) * weight
 
@@ -327,7 +338,11 @@ class Rigger:
         self._save_attr(bone, "bb_out_axis_z", lambda bone: bb_rollout_axis(bone, "z"))
 
     def joint_position(self, bone, attr):
-        if attr == "head" and utils.is_true(self.get_opt(bone, "connected")) and bone.parent:
+        if (
+            attr == "head"
+            and utils.is_true(self.get_opt(bone, "connected"))
+            and bone.parent
+        ):
             bone = bone.parent
             attr = "tail"
         item = self.jdata.get(f"joint_{bone.name}_{attr}")
@@ -371,7 +386,9 @@ class Rigger:
                 logger.error("Align bone %s is not found", align)
                 self.result = False
 
-            vector = get_roll_z(lambda axis, bone=bone: self.get_opt(bone, "axis_" + axis), bone)
+            vector = get_roll_z(
+                lambda axis, bone=bone: self.get_opt(bone, "axis_" + axis), bone
+            )
             if vector:
                 bone.align_roll(vector)
 
@@ -397,6 +414,7 @@ class Rigger:
                 for inout in ("in", "out"):
                     bb_align_roll(bone, *self.get_roll(bone, f"bb_{inout}_"), inout)
                 walk(children)
+
         walk(bbones)
 
     def run(self, lst=None):
@@ -410,10 +428,18 @@ class Rigger:
 
 
 bbone_attributes = [
-    'bbone_segments', 'use_endroll_as_inroll',
-    'bbone_handle_type_start', 'bbone_handle_type_end',
-    'bbone_easein', 'bbone_easeout', 'bbone_rollin', 'bbone_rollout',
-    'bbone_curveinx', 'bbone_curveiny', 'bbone_curveoutx', 'bbone_curveouty',
+    "bbone_segments",
+    "use_endroll_as_inroll",
+    "bbone_handle_type_start",
+    "bbone_handle_type_end",
+    "bbone_easein",
+    "bbone_easeout",
+    "bbone_rollin",
+    "bbone_rollout",
+    "bbone_curveinx",
+    "bbone_curveiny",
+    "bbone_curveoutx",
+    "bbone_curveouty",
 ]
 
 
@@ -444,8 +470,9 @@ def rigify_finalize(rig, char):
                 if any(handles):
                     def_bone = rig.data.bones.get("DEF-" + bone.name[4:], bone)
                     if def_bone is not bone and (
-                            def_bone.bbone_segments == 1
-                            or def_bone.bbone_handle_type_start == "AUTO"):
+                        def_bone.bbone_segments == 1
+                        or def_bone.bbone_handle_type_start == "AUTO"
+                    ):
                         for attr in bbone_attributes:
                             setattr(def_bone, attr, getattr(bone, attr))
                     if handles[0]:
@@ -473,14 +500,19 @@ def unpack_tweaks(path: str, tweaks, stages: tuple[list, list, list] = None, dep
     for tweak in tweaks:
         if isinstance(tweak, str):
             newpath = os.path.join(path, tweak)
-            with open(newpath, "r", encoding="utf-8") as f:
-                unpack_tweaks(os.path.dirname(newpath), utils.load_yaml(f), stages, depth + 1)
+            with open(newpath, encoding="utf-8") as f:
+                unpack_tweaks(
+                    os.path.dirname(newpath), utils.load_yaml(f), stages, depth + 1
+                )
         elif tweak.get("stage") == "pre":
             stages[0].append(tweak)
         elif tweak.get("tweak") == "rigify_sliding_joint":
             stages[1].append(tweak)
             stages[2].append(tweak)
-        elif tweak.get("select") == "edit_bone" or tweak.get("tweak") in ("assign_parents", "align"):
+        elif tweak.get("select") == "edit_bone" or tweak.get("tweak") in (
+            "assign_parents",
+            "align",
+        ):
             stages[1].append(tweak)
         else:
             stages[2].append(tweak)
@@ -489,7 +521,11 @@ def unpack_tweaks(path: str, tweaks, stages: tuple[list, list, list] = None, dep
 
 def find_constraint(bone, rig, typ, target):
     for c in bone.constraints:
-        if c.type == typ and c.target == rig and (target is None or c.subtarget == target):
+        if (
+            c.type == typ
+            and c.target == rig
+            and (target is None or c.subtarget == target)
+        ):
             return c
     return None
 
@@ -586,7 +622,9 @@ def apply_editmode_tweak(context, tweak):
     edit_bones = context.object.data.edit_bones
     if t == "rigify_sliding_joint":
         logger.warning("Legacy sliding_joint tweak is used")
-        sliding_joints.create(context, tweak["upper_bone"], tweak["lower_bone"], "." + tweak["side"])
+        sliding_joints.create(
+            context, tweak["upper_bone"], tweak["lower_bone"], "." + tweak["side"]
+        )
     elif t == "assign_parents":
         for k, v in tweak["bones"].items():
             bone = edit_bones.get(k)
@@ -617,7 +655,13 @@ def apply_editmode_tweak(context, tweak):
 def apply_tweak(rig, tweak):
     if tweak.get("tweak") == "rigify_sliding_joint":
         logger.warning("Legacy sliding_joint tweak is used")
-        sliding_joints.finalize(rig, tweak["upper_bone"], tweak["lower_bone"], "." + tweak["side"], tweak["influence"])
+        sliding_joints.finalize(
+            rig,
+            tweak["upper_bone"],
+            tweak["lower_bone"],
+            "." + tweak["side"],
+            tweak["influence"],
+        )
         return
 
     select = tweak.get("select")
@@ -648,7 +692,9 @@ def apply_tweak(rig, tweak):
             return
         obj = bone.constraints.get(tweak.get("name", ""))
         if not obj:
-            obj = find_constraint(bone, rig, tweak.get("type"), tweak.get("target_bone"))
+            obj = find_constraint(
+                bone, rig, tweak.get("type"), tweak.get("target_bone")
+            )
     elif select != "bone":
         logger.error("Invalid tweak select: %s", repr(tweak))
         return
@@ -661,7 +707,11 @@ def apply_tweak(rig, tweak):
     for attr, val in tweak.get("set", {}).items():
         if val and attr.startswith("bbone_custom_handle_"):
             val = bones[val]
-        if isinstance(val, dict) and attr == "targets" and isinstance(obj, bpy.types.ArmatureConstraint):
+        if (
+            isinstance(val, dict)
+            and attr == "targets"
+            and isinstance(obj, bpy.types.ArmatureConstraint)
+        ):
             for k, v in val.items():
                 t = obj.targets.new()
                 t.target = rig

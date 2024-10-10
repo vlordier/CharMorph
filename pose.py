@@ -18,9 +18,10 @@
 #
 # Copyright (C) 2020 Michael Vigovsky
 
-import logging, re
-import bpy  # pylint: disable=import-error
+import logging
+import re
 
+import bpy  # pylint: disable=import-error
 from mathutils import Matrix, Vector  # pylint: disable=import-error
 
 from .lib.charlib import library
@@ -32,20 +33,21 @@ m2 = m1.copy()
 m2[1][1] = -1
 m2[3][3] = -1
 flip_x_z = {
-    "L": Matrix(((1, 0, 0, 0), (0, 0, 0, 1), (0, 0,-1, 0), (0,-1, 0, 0))),
-    "R": Matrix(((1, 0, 0, 0), (0, 0, 0,-1), (0, 0, 1, 0), (0, 1, 0, 0))),
+    "L": Matrix(((1, 0, 0, 0), (0, 0, 0, 1), (0, 0, -1, 0), (0, -1, 0, 0))),
+    "R": Matrix(((1, 0, 0, 0), (0, 0, 0, -1), (0, 0, 1, 0), (0, 1, 0, 0))),
 }
 
 
 def qrotation(mat):
     def rot(v):
         return (v[3], v[0], v[1], v[2])
+
     return Matrix((rot(mat[3]), rot(mat[0]), rot(mat[1]), rot(mat[2])))
 
 
 shoulder_angle = 1.3960005939006805
 shoulder_rot = {
-    "L": qrotation(Matrix.Rotation( shoulder_angle, 4, (0, 1, 0))),
+    "L": qrotation(Matrix.Rotation(shoulder_angle, 4, (0, 1, 0))),
     "R": qrotation(Matrix.Rotation(-shoulder_angle, 4, (0, 1, 0))),
 }
 
@@ -73,7 +75,10 @@ for side in ["L", "R"]:
         is_master = "_master" if i == 1 else ""
         bone_map[f"thumb0{i}_{side}"] = (f"thumb.0{i}{is_master}.{side}", m2)
         for finger in ["index", "middle", "ring", "pinky"]:
-            bone_map[f"{finger}0{i}_{side}"] = (f"f_{finger}.0{i}{is_master}.{side}", m2)
+            bone_map[f"{finger}0{i}_{side}"] = (
+                f"f_{finger}.0{i}{is_master}.{side}",
+                m2,
+            )
 del side
 
 # Different rigify versions use different parameters for IK2FK so we need to scan its modules
@@ -91,8 +96,11 @@ def scan_rigify_modules():
             continue
         rig_id = m.group(1)
         limbs = []
-        s = s[m.end(0) + 1:]
-        re_operator = re.compile(rf"^( *)props = [0-9a-z_]*\.operator\('pose.rigify_limb_ik2fk_{rig_id}'", re.MULTILINE)
+        s = s[m.end(0) + 1 :]
+        re_operator = re.compile(
+            rf"^( *)props = [0-9a-z_]*\.operator\('pose.rigify_limb_ik2fk_{rig_id}'",
+            re.MULTILINE,
+        )
 
         while True:
             m = re_operator.search(s)
@@ -102,9 +110,9 @@ def scan_rigify_modules():
             re_prop = re.compile(rf"{indent}props.([0-9a-z_]*) = '([^']*)'$")
             props = {}
             while True:
-                s = s[m.end(0):]
-                s = s[s.find("\n") + 1:]
-                line = s[:s.find("\n")]
+                s = s[m.end(0) :]
+                s = s[s.find("\n") + 1 :]
+                line = s[: s.find("\n")]
                 m = re_prop.match(line)
                 if not m:
                     break
@@ -194,7 +202,9 @@ def apply_pose(ui, context):
                     scan_rigify_modules()
                 ik2fk_limbs = ik2fk_map.get(rig_id)
                 if not ik2fk_limbs:
-                    logger.error("CharMorph doesn't support IK2FK for your Rigify version")
+                    logger.error(
+                        "CharMorph doesn't support IK2FK for your Rigify version"
+                    )
         else:
             logger.error("Rigify UI doesn't seem to be available. IK2FK is disabled")
 
@@ -213,9 +223,12 @@ def apply_pose(ui, context):
 
 
 def poll(context):
-    if not (context.mode in ["OBJECT", "POSE"] and context.active_object
-            and context.active_object.type == "ARMATURE"
-            and context.active_object.data.get("rig_id")):
+    if not (
+        context.mode in ["OBJECT", "POSE"]
+        and context.active_object
+        and context.active_object.type == "ARMATURE"
+        and context.active_object.data.get("rig_id")
+    ):
         return False
     char = library.obj_char(context.active_object)
     return len(char.poses) > 0
@@ -237,25 +250,27 @@ class OpApplyPose(bpy.types.Operator):
 
 
 def get_poses(_, context):
-    return [(" ", "<select pose>", "")] + [(k, k, "") for k in sorted(library.obj_char(context.object).poses.keys())]
+    return [(" ", "<select pose>", "")] + [
+        (k, k, "") for k in sorted(library.obj_char(context.object).poses.keys())
+    ]
 
 
 class UIProps:
     pose_ik2fk: bpy.props.BoolProperty(
         name="Apply pose to IK controllers",
         default=True,
-        description="Apply poses designed for FK to IK controllers too (might be slow)")
+        description="Apply poses designed for FK to IK controllers too (might be slow)",
+    )
     pose: bpy.props.EnumProperty(
-        name="Pose",
-        items=get_poses,
-        description="Select pose from library")
+        name="Pose", items=get_poses, description="Select pose from library"
+    )
 
 
 class CHARMORPH_PT_Pose(bpy.types.Panel):
     bl_label = "Pose"
     bl_parent_id = "VIEW3D_PT_CharMorph"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_order = 11
 
     @classmethod

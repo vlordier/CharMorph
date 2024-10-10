@@ -18,13 +18,17 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
-import os, logging
+import logging
+import os
+
 import bpy  # pylint: disable=import-error
-from bpy_extras.wm_utils.progress_report import ProgressReport  # pylint: disable=import-error, no-name-in-module
+from bpy_extras.wm_utils.progress_report import (
+    ProgressReport,  # pylint: disable=import-error, no-name-in-module
+)
 
 from . import common, prefs
-from .lib import morpher, materials, morphs, utils
-from .lib.charlib import library, empty_char
+from .lib import materials, morpher, morphs, utils
+from .lib.charlib import empty_char, library
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +85,7 @@ class OpImport(bpy.types.Operator):
     def execute(self, context):
         ui = context.window_manager.charmorph_ui
         if not ui.base_model:
-            self.report({'ERROR'}, "Please select base model")
+            self.report({"ERROR"}, "Please select base model")
             return {"CANCELLED"}
 
         char = library.chars[ui.base_model]
@@ -92,7 +96,10 @@ class OpImport(bpy.types.Operator):
 
         if ui.alt_topo == "<Custom>":
             if not ui.alt_topo_obj or ui.alt_topo_obj.type != "MESH":
-                self.report({'ERROR'}, "Please select correct custom alternative topology object")
+                self.report(
+                    {"ERROR"},
+                    "Please select correct custom alternative topology object",
+                )
                 return {"CANCELLED"}
 
             orig_mesh = ui.alt_topo_obj.data
@@ -107,7 +114,7 @@ class OpImport(bpy.types.Operator):
         else:
             obj = utils.import_obj(char.blend_file(), char.char_obj)
             if obj is None:
-                self.report({'ERROR'}, "Import failed")
+                self.report({"ERROR"}, "Import failed")
                 return {"CANCELLED"}
 
             storage = _import_moprhs(context.window_manager, obj, char)
@@ -124,7 +131,9 @@ class OpImport(bpy.types.Operator):
 
         obj.data["charmorph_template"] = ui.base_model
 
-        if (ui.use_sk or char.np_basis is None) and (not obj.data.shape_keys or not obj.data.shape_keys.key_blocks):
+        if (ui.use_sk or char.np_basis is None) and (
+            not obj.data.shape_keys or not obj.data.shape_keys.key_blocks
+        ):
             obj.shape_key_add(name="Basis", from_mix=False)
 
         m = morpher.get(obj, storage, common.undo_handler)
@@ -136,7 +145,8 @@ class OpImport(bpy.types.Operator):
         asset_list = []
 
         def add_assets(lst):
-            asset_list.extend((char.assets[name] for name in lst))
+            asset_list.extend(char.assets[name] for name in lst)
+
         add_assets(char.default_assets)
         if not prefs.is_adult_mode():
             add_assets(char.underwear)
@@ -162,9 +172,12 @@ def update_base_model(ui, _):
 class UIProps:
     base_model: bpy.props.EnumProperty(
         name="Base",
-        items=lambda _ui, _: [(name, char.title, char.description) for name, char in library.chars.items()],
+        items=lambda _ui, _: [
+            (name, char.title, char.description) for name, char in library.chars.items()
+        ],
         update=update_base_model,
-        description="Choose a base model")
+        description="Choose a base model",
+    )
     material_mode: bpy.props.EnumProperty(
         name="Materials",
         default="TS",
@@ -172,12 +185,15 @@ class UIProps:
         items=[
             ("NS", "Non-Shared", "Use unique material for each character"),
             ("TS", "Shared textures only", "Use same texture for all characters"),
-            ("MS", "Shared", "Use same materials for all characters")]
+            ("MS", "Shared", "Use same materials for all characters"),
+        ],
     )
     # TODO: copy materials from custom object
     material_local: bpy.props.BoolProperty(
-        name="Use local materials", default=True,
-        description="Use local copies of materials for faster loading")
+        name="Use local materials",
+        default=True,
+        description="Use local copies of materials for faster loading",
+    )
     tex_set: bpy.props.EnumProperty(
         name="Texture set",
         description="Select texture set for the character",
@@ -190,41 +206,56 @@ class UIProps:
         name="Downscale textures",
         description="Downscale large textures to avoid memory overflows",
         default="UL",
-        items=[("1K", "1K", ""), ("2K", "2K", ""), ("4K", "4K", ""), ("UL", "No limit", "")]
+        items=[
+            ("1K", "1K", ""),
+            ("2K", "2K", ""),
+            ("4K", "4K", ""),
+            ("UL", "No limit", ""),
+        ],
     )
     import_cursor_z: bpy.props.BoolProperty(
-        name="Use Z cursor rotation", default=True,
-        description="Take 3D cursor Z rotation into account when creating the character")
+        name="Use Z cursor rotation",
+        default=True,
+        description="Take 3D cursor Z rotation into account when creating the character",
+    )
     use_sk: bpy.props.BoolProperty(
-        name="Use shape keys for morphing", default=False,
+        name="Use shape keys for morphing",
+        default=False,
         description="Use shape keys during morphing"
-                    "(should be on if you plan to resume morphing later, maybe with other versions of CharMorph)")
+        "(should be on if you plan to resume morphing later, maybe with other versions of CharMorph)",
+    )
     import_morphs: bpy.props.BoolProperty(
-        name="Import morphing shape keys", default=False,
-        description="Import and morph character using shape keys")
+        name="Import morphing shape keys",
+        default=False,
+        description="Import and morph character using shape keys",
+    )
     import_expressions: bpy.props.BoolProperty(
-        name="Import expression shape keys", default=False,
-        description="Import and morph character using shape keys")
+        name="Import expression shape keys",
+        default=False,
+        description="Import and morph character using shape keys",
+    )
     alt_topo: bpy.props.EnumProperty(
         name="Alt topo",
         default="<Base>",
         description="Select alternative topology to use",
         items=[
             ("<Base>", "<Base>", "Use base character topology"),
-            ("<Custom>", "<Custom>", "Use custom local object as alt topo")]
+            ("<Custom>", "<Custom>", "Use custom local object as alt topo"),
+        ],
     )
     alt_topo_obj: bpy.props.PointerProperty(
         name="Custom alt topo",
         type=bpy.types.Object,
         description="Select custom object to use as alternative topology",
-        poll=utils.visible_mesh_poll)
+        poll=utils.visible_mesh_poll,
+    )
 
 
 class CHARMORPH_PT_Library(bpy.types.Panel):
     bl_label = "Character library"
     bl_parent_id = "VIEW3D_PT_CharMorph"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_order = 1
 
     @classmethod
@@ -234,13 +265,15 @@ class CHARMORPH_PT_Library(bpy.types.Panel):
     def draw(self, context):
         l = self.layout
         ui = context.window_manager.charmorph_ui
-        l.operator('charmorph.reload_library')
+        l.operator("charmorph.reload_library")
         l.separator()
         if library.dirpath == "":
             l.label(text="Data dir is not found. Importing is not available.")
             return
         if not library.chars:
-            l.label(text=f"No characters found at {library.dirpath}. Nothing to import.")
+            l.label(
+                text=f"No characters found at {library.dirpath}. Nothing to import."
+            )
             return
         l.prop(ui, "base_model")
         char = library.chars.get(ui.base_model)
@@ -272,7 +305,7 @@ class CHARMORPH_PT_Library(bpy.types.Panel):
         if ui.alt_topo == "<Custom>":
             c.prop(ui, "alt_topo_obj")
 
-        l.operator('charmorph.import_char', icon='ARMATURE_DATA')
+        l.operator("charmorph.import_char", icon="ARMATURE_DATA")
 
         l.alignment = "CENTER"
         c = l.column(align=True)

@@ -18,19 +18,23 @@
 #
 # Copyright (C) 2020 Michael Vigovsky
 
-import os, re, logging
+import logging
+import os
+import re
 
 import bpy  # pylint: disable=import-error
 
-from .charlib import Character
-from . import utils
 from .. import prefs
+from . import utils
+from .charlib import Character
 
 logger = logging.getLogger(__name__)
 
 colorspaces = {
-    item.name for item in
-    bpy.types.ColorManagedInputColorspaceSettings.bl_rna.properties.get("name").enum_items
+    item.name
+    for item in bpy.types.ColorManagedInputColorspaceSettings.bl_rna.properties.get(
+        "name"
+    ).enum_items
 }
 
 
@@ -44,7 +48,12 @@ def load_materials(obj, char: Character):
     if not mtllist:
         return
     if len(obj.data.materials) != len(mtllist):
-        logger.error("Material count mismatch in %s: %d != %d", char, len(obj.data.materials), len(mtllist))
+        logger.error(
+            "Material count mismatch in %s: %d != %d",
+            char,
+            len(obj.data.materials),
+            len(mtllist),
+        )
         return
 
     settings_tree = None
@@ -56,7 +65,11 @@ def load_materials(obj, char: Character):
 
         nonlocal settings_tree
         for node in mtl.node_tree.nodes:
-            if node.type == "GROUP" and node.name == "charmorph_settings" and node.node_tree:
+            if (
+                node.type == "GROUP"
+                and node.name == "charmorph_settings"
+                and node.node_tree
+            ):
                 if not settings_tree:
                     settings_tree = node.node_tree.copy()
                 node.node_tree = settings_tree
@@ -102,7 +115,9 @@ def is_udim(s: str):
 
 
 def ud_to_regex(s: str):
-    return re.compile(re.escape(s).replace("<UDIM>", r"\d+").replace("<UVTILE>", r"u\d+_v\d+"))
+    return re.compile(
+        re.escape(s).replace("<UDIM>", r"\d+").replace("<UVTILE>", r"u\d+_v\d+")
+    )
 
 
 # Returns a dictionary { texture_short_name: (filename, texture_settings)
@@ -110,7 +125,9 @@ def load_texdir(path, settings: dict) -> tuple[dict[str, tuple[str, str]], dict]
     if not os.path.exists(path):
         return {}, settings
     settings = settings.copy()
-    settings.update(utils.parse_file(os.path.join(path, "settings.yaml"), utils.load_yaml, {}))
+    settings.update(
+        utils.parse_file(os.path.join(path, "settings.yaml"), utils.load_yaml, {})
+    )
     default_setting = settings.get("*")
     ud_map = [(ud_to_regex(s), s) for s in settings.keys() if is_udim(s)]
 
@@ -170,6 +187,10 @@ def apply_tex_settings(img, settings):
     if settings in colorspaces:
         img.colorspace_settings.name = settings
         return
+    if settings == "Linear":
+        if "Non-Color" in colorspaces:
+            img.colorspace_settings.name = "Non-Color"
+        return
     if settings == "Non-Color":
         if "Linear" in colorspaces:
             img.colorspace_settings.name = "Linear"
@@ -199,14 +220,20 @@ def load_textures(obj, char):
     def scan_nodes(nodes):
         nonlocal texmap
         for node in nodes:
-            if char.recurse_materials and node.type == "GROUP" and node.node_tree.name not in groups:
+            if (
+                char.recurse_materials
+                and node.type == "GROUP"
+                and node.node_tree.name not in groups
+            ):
                 groups.add(node.node_tree.name)
                 scan_nodes(node.node_tree.nodes.values())
             if node.type != "TEX_IMAGE":
                 continue
             img = None
             if ui.material_local or ui.material_mode in ["MS", "TS"]:
-                for name in tex_try_names(char.name, ui.tex_set, [node.name, node.label]):
+                for name in tex_try_names(
+                    char.name, ui.tex_set, [node.name, node.label]
+                ):
                     img = bpy.data.images.get(name)
                     if img is not None:
                         break
@@ -227,7 +254,7 @@ def load_textures(obj, char):
                 if img_tuple is not None:
                     img = bpy.data.images.load(img_tuple[0], check_existing=True)
                     if is_udim(img_tuple[0]):
-                        img.source = 'TILED'
+                        img.source = "TILED"
                     img.name = img_tuple[1]
                     apply_tex_settings(img, img_tuple[2])
                     if not img.has_data:
@@ -256,7 +283,11 @@ def get_props(obj):
 
     def scan_nodes(data_type, name, nodes):
         for node in nodes:
-            if node.type == "GROUP" and node.name == "charmorph_settings" and node.node_tree.name not in groups:
+            if (
+                node.type == "GROUP"
+                and node.name == "charmorph_settings"
+                and node.node_tree.name not in groups
+            ):
                 groups.add(node.node_tree.name)
                 scan_nodes(1, node.node_tree.name, node.node_tree.nodes.values())
             if node.label == "":
@@ -275,7 +306,7 @@ def get_props(obj):
 
 tree_types = (
     lambda name: bpy.data.materials[name].node_tree,
-    lambda name: bpy.data.node_groups[name]
+    lambda name: bpy.data.node_groups[name],
 )
 
 
@@ -287,7 +318,10 @@ class Materials:
             self.props = get_props(obj)
 
     def as_dict(self):
-        return {k: (list(v.default_value) if v.node.type == "RGB" else v.default_value) for k, v in self.get_node_outputs()}
+        return {
+            k: (list(v.default_value) if v.node.type == "RGB" else v.default_value)
+            for k, v in self.get_node_outputs()
+        }
 
     def get_node_outputs(self):
         return ((k, self.get_node_output(k, v)) for k, v in self.props.items())

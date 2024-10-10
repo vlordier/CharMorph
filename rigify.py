@@ -23,11 +23,13 @@
 # Those used in editing are in rigging.py
 #
 
-import math, typing
-import bpy, rna_prop_ui  # pylint: disable=import-error
+import math
+import typing
 
-from .lib import rigging, sliding_joints, utils
+import bpy
+
 from .common import manager as mm
+from .lib import rigging, sliding_joints, utils
 
 
 def apply_metarig_parameters(metarig):
@@ -44,8 +46,11 @@ def apply_metarig_parameters(metarig):
             bone.rigify_parameters.make_custom_pivot = True
         elif bone.rigify_type == "limbs.super_finger" and ui.rigify_finger_ik:
             bone.rigify_parameters.make_extra_ik_control = True
-        elif bone.rigify_type == "basic.super_copy" and bone.name.startswith("shoulder.") and\
-                hasattr(bone.rigify_parameters, "super_copy_widget_type"):
+        elif (
+            bone.rigify_type == "basic.super_copy"
+            and bone.name.startswith("shoulder.")
+            and hasattr(bone.rigify_parameters, "super_copy_widget_type")
+        ):
             # Special widget for shoulders is supported in new Rigify versions.
             # But for compatibility it isn't enabled in metarig by default
             params = bone.rigify_parameters
@@ -75,7 +80,11 @@ def apply_rig_parameters(rig, conf):
         for key, value in conf.ik_limits.items():
             bone = rig.pose.bones.get(key)
             if bone is not None:
-                set_ik_limits(bone, value.get("min", lim_default_min), value.get("max", lim_default_max))
+                set_ik_limits(
+                    bone,
+                    value.get("min", lim_default_min),
+                    value.get("max", lim_default_max),
+                )
 
     for bone in rig.pose.bones:
         have_ik = False
@@ -84,7 +93,13 @@ def apply_rig_parameters(rig, conf):
                 have_ik = True
                 if ui.rigify_disable_ik_stretch:
                     c.use_stretch = False
-        if limit_ik and have_ik and not bone.lock_ik_x and bone.lock_ik_y and bone.lock_ik_z:
+        if (
+            limit_ik
+            and have_ik
+            and not bone.lock_ik_x
+            and bone.lock_ik_y
+            and bone.lock_ik_z
+        ):
             set_ik_limits(bone, lim_default_min, lim_default_max)
         if ui.rigify_disable_ik_stretch and "IK_Stretch" in bone:
             bone["IK_Stretch"] = 0
@@ -99,9 +114,7 @@ def add_mixin(char, conf, rig):
     mixin = utils.import_obj(char.path(conf.file), obj_name, "ARMATURE")
     bones = [b.name for b in mixin.data.bones]
     joints = rigging.get_joints(mixin)
-    bpy.ops.object.join({
-        "object": rig,
-        "selected_editable_objects": [rig, mixin]})
+    bpy.ops.object.join({"object": rig, "selected_editable_objects": [rig, mixin]})
 
     return (bones, joints)
 
@@ -110,7 +123,9 @@ class RigifyHandler(rigging.RigHandler):
     def __init__(self, morpher, rig, conf):
         super().__init__(morpher, rig, conf)
         self.slow = not conf.no_legacy
-        self.backup_metarig_name = f"charmorph_metarig_{self.morpher.core.char.name}_{self.conf.name}"
+        self.backup_metarig_name = (
+            f"charmorph_metarig_{self.morpher.core.char.name}_{self.conf.name}"
+        )
 
     def is_morphable(self):
         return not self.conf.mixin and hasattr(self.obj.data, "rigify_target_rig")
@@ -125,7 +140,10 @@ class RigifyHandler(rigging.RigHandler):
         if not metarig:
             metarig = utils.import_obj(
                 self.morpher.core.char.path(self.conf.file),
-                self.conf.obj_name, "ARMATURE", False)
+                self.conf.obj_name,
+                "ARMATURE",
+                False,
+            )
             if metarig:
                 metarig.name = self.backup_metarig_name
         if not metarig:
@@ -212,9 +230,10 @@ class RigifyHandler(rigging.RigHandler):
         ui = bpy.context.window_manager.charmorph_ui
         apply_metarig_parameters(self.obj)
         metarig_only = ui.rigify_metarig_only
-        if metarig_only\
-            or (not hasattr(self.obj.data, "rigify_generate_mode")
-                and not hasattr(self.obj.data, "rigify_target_rig")):
+        if metarig_only or (
+            not hasattr(self.obj.data, "rigify_generate_mode")
+            and not hasattr(self.obj.data, "rigify_target_rig")
+        ):
             if not metarig_only:
                 self.err = "Rigify is not found! Generating metarig only"
             utils.copy_transforms(self.obj, self.morpher.core.obj)
@@ -226,7 +245,9 @@ class RigifyHandler(rigging.RigHandler):
             metarig.data.rigify_target_rig = None
         t = utils.Timer()
         try:
-            if hasattr(bpy.ops.armature, "rigify_upgrade_layers") and metarig.data.get("rigify_layers"):
+            if hasattr(bpy.ops.armature, "rigify_upgrade_layers") and metarig.data.get(
+                "rigify_layers"
+            ):
                 bpy.ops.armature.rigify_upgrade_layers()
             bpy.ops.pose.rigify_generate()
         except Exception:
@@ -237,8 +258,7 @@ class RigifyHandler(rigging.RigHandler):
         t.time("rigify part")
         try:
             self.obj = bpy.context.object
-            if self.is_morphable()\
-                    and self.backup_metarig_name not in bpy.data.objects:
+            if self.is_morphable() and self.backup_metarig_name not in bpy.data.objects:
                 metarig.name = self.backup_metarig_name
                 for c in metarig.users_collection:
                     c.objects.unlink(metarig)
@@ -260,27 +280,26 @@ class UIProps:
     # TODO: Head pivot shift
     rigify_metarig_only: bpy.props.BoolProperty(
         name="Metarig only",
-        description="Generate only metarig for development purposes")
+        description="Generate only metarig for development purposes",
+    )
     rigify_spine_pivot: bpy.props.BoolProperty(
         name="Custom spine pivot",
-        description="Create a rotation pivot control for spine"
+        description="Create a rotation pivot control for spine",
     )
     rigify_finger_ik: bpy.props.BoolProperty(
-        name="Finger IK",
-        description="Create finger IK controls"
+        name="Finger IK", description="Create finger IK controls"
     )
     rigify_palm_2sides: bpy.props.BoolProperty(
         name="Both palm sides contol",
-        description="Create controls on both sides of palms"
+        description="Create controls on both sides of palms",
     )
     rigify_palm_fk: bpy.props.BoolProperty(
-        name="Palm FK",
-        description="Create extra FK controls for palms"
+        name="Palm FK", description="Create extra FK controls for palms"
     )
     rigify_disable_ik_stretch: bpy.props.BoolProperty(
         name="Disable IK stretch",
         description="Totally disable IK stretch. "
-            "If IK stretch is enabled it can squeeze bones even if you don't try to stretch them.",
+        "If IK stretch is enabled it can squeeze bones even if you don't try to stretch them.",
         default=True,
     )
     rigify_limit_ik: bpy.props.BoolProperty(
@@ -292,8 +311,8 @@ class UIProps:
 
 class RigSubpanel(bpy.types.Panel):
     bl_parent_id = "CHARMORPH_PT_Rig"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
 
 
 class CHARMORPH_PT_SlidingJoints(RigSubpanel):
@@ -314,9 +333,16 @@ class CHARMORPH_PT_SlidingJoints(RigSubpanel):
         col.label(text="You can adjust these values")
         col.label(text="if joint bending looks strange")
         col = self.layout.column()
-        rig, items = mm.morpher.sj_calc.rig_joints(context.window_manager.charmorph_ui.rig)
+        rig, items = mm.morpher.sj_calc.rig_joints(
+            context.window_manager.charmorph_ui.rig
+        )
         for name in items:
-            col.prop(context.window_manager.charmorphs, f"sj_{rig}_{name}", text=name, slider=True)
+            col.prop(
+                context.window_manager.charmorphs,
+                f"sj_{rig}_{name}",
+                text=name,
+                slider=True,
+            )
 
 
 class CHARMORPH_PT_RigifySettings(RigSubpanel):

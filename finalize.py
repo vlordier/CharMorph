@@ -18,13 +18,15 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
-import logging, numpy
+import logging
 
 import bpy  # pylint: disable=import-error
+import numpy
 
 from . import rig
+from .common import MorpherCheckOperator
+from .common import manager as mm
 from .lib import rigging, utils
-from .common import manager as mm, MorpherCheckOperator
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +63,11 @@ def _cleanup_morphs(ui, fin_sk):
 
     for key in keys.key_blocks:
         if key not in (keys.reference_key, fin_sk):
-            if key.name.startswith("L1_") or key.name.startswith("L2_") or key.name.startswith("L4_"):
+            if (
+                key.name.startswith("L1_")
+                or key.name.startswith("L2_")
+                or key.name.startswith("L4_")
+            ):
                 obj.shape_key_remove(key)
 
     if ui.fin_morph != "AL":
@@ -160,14 +166,15 @@ def _do_vg_cleanup():
 
     for vg in obj.vertex_groups:
         if vg.name.startswith("joint_") or (
-                vg.name.startswith("hair_") and vg.name[5:] in unused_l1):
+            vg.name.startswith("hair_") and vg.name[5:] in unused_l1
+        ):
             obj.vertex_groups.remove(vg)
 
 
 def _bbox_correction_coeffs(mcore, bbox):
     def calc_boxes(data: numpy.ndarray):
-        boxes = data[bbox.reshape(-1)].reshape(bbox.shape+(3,))
-        axis = len(bbox.shape)-1
+        boxes = data[bbox.reshape(-1)].reshape(bbox.shape + (3,))
+        axis = len(bbox.shape) - 1
         result = boxes.max(axis)
         result -= boxes.min(axis)
         return result
@@ -234,7 +241,7 @@ def _import_expresions(add_assets):
         if add_assets:
             for afd in fitter.get_assets():
                 fitted_data = afd.binding.fit(data)
-                if ((fitted_data ** 2).sum(1) < 1e-6).all():
+                if ((fitted_data**2).sum(1) < 1e-6).all():
                     continue
                 fitted_data += afd.geom.verts
                 sk = get_exp_sk(afd.obj, name)
@@ -290,20 +297,34 @@ class UIProps:
         default="NO",
         items=[
             ("NO", "Don't apply", "Keep all morphing shape keys"),
-            ("SK", "Keep original basis", "Keep original basis shape key (recommended if you plan to fit more assets)"),
-            ("AL", "Full apply", "Apply current mix as new basis and remove all shape keys"
-                "except facial expression shapekeys or other additional morphs"),
+            (
+                "SK",
+                "Keep original basis",
+                "Keep original basis shape key (recommended if you plan to fit more assets)",
+            ),
+            (
+                "AL",
+                "Full apply",
+                "Apply current mix as new basis and remove all shape keys"
+                "except facial expression shapekeys or other additional morphs",
+            ),
         ],
-        description="Apply current shape key mix")
+        description="Apply current shape key mix",
+    )
     fin_subdivision: bpy.props.EnumProperty(
         name="Subdivision",
         default="RO",
         items=[
             ("NO", "No", "No subdivision surface"),
             ("RO", "Render only", "Use subdivision only for rendering"),
-            ("RV", "Render+Viewport", "Use subdivision for rendering and viewport (may be slow)"),
+            (
+                "RV",
+                "Render+Viewport",
+                "Use subdivision for rendering and viewport (may be slow)",
+            ),
         ],
-        description="Use subdivision surface for smoother appearance")
+        description="Use subdivision surface for smoother appearance",
+    )
     fin_expressions: bpy.props.EnumProperty(
         name="Expressions",
         description="Import or correct facial and other expression shape keys",
@@ -311,7 +332,11 @@ class UIProps:
         items=[
             ("NO", "No", "Don't import expresion shape keys"),
             ("CH", "Character", "Import expression shape keys for character only"),
-            ("CA", "Character+Assets", "Import expression shape keys for assets if they affect them (breathing for example)"),
+            (
+                "CA",
+                "Character+Assets",
+                "Import expression shape keys for assets if they affect them (breathing for example)",
+            ),
         ],
     )
     fin_rig: bpy.props.BoolProperty(
@@ -330,9 +355,21 @@ class UIProps:
         description="Use corrective smooth for assets too",
         items=[
             ("NO", "None", "No corrective smooth"),
-            ("FR", "Fitting+Rig", "Allow to smooth artifacts caused by fitting and armature deform"),
-            ("RO", "Rig only", "Allow to smooth only artifacts caused by armature deform"),
-            ("NC", "No change", "Apply corrective smooth to assets but don't change its parameters"),
+            (
+                "FR",
+                "Fitting+Rig",
+                "Allow to smooth artifacts caused by fitting and armature deform",
+            ),
+            (
+                "RO",
+                "Rig only",
+                "Allow to smooth only artifacts caused by armature deform",
+            ),
+            (
+                "NC",
+                "No change",
+                "Apply corrective smooth to assets but don't change its parameters",
+            ),
         ],
     )
     fin_cs_limit: bpy.props.BoolProperty(
@@ -353,18 +390,20 @@ class UIProps:
     fin_subdiv_assets: bpy.props.BoolProperty(
         name="Subdivide assets",
         default=False,
-        description="Subdivide assets together with character")
+        description="Subdivide assets together with character",
+    )
     fin_vg_cleanup: bpy.props.BoolProperty(
         name="Cleanup vertex groups",
         default=False,
-        description="Remove unused vertex groups after finalization")
+        description="Remove unused vertex groups after finalization",
+    )
 
 
 class CHARMORPH_PT_Finalize(bpy.types.Panel):
     bl_label = "Finalization"
     bl_parent_id = "VIEW3D_PT_CharMorph"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 10
 

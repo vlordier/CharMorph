@@ -18,9 +18,11 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
-import logging, numpy
+import logging
 
-import bpy, mathutils  # pylint: disable=import-error
+import bpy
+import mathutils  # pylint: disable=import-error
+import numpy
 
 from . import charlib, morphs, utils
 
@@ -29,7 +31,7 @@ logger = logging.getLogger(__name__)
 dist_thresh = 0.125
 epsilon = 1e-30
 epsilon2 = 1e-15
-bigval = 1/epsilon
+bigval = 1 / epsilon
 
 
 class FitBinding(tuple):
@@ -146,7 +148,9 @@ def geom_shapekey(mesh, sk):
 
 
 def geom_subset(geom, subset):
-    return SubsetGeometry(geom.verts, [geom.faces[i] for i in subset["faces"]], subset["verts"])
+    return SubsetGeometry(
+        geom.verts, [geom.faces[i] for i in subset["faces"]], subset["verts"]
+    )
 
 
 def geom_morph(geom: Geometry, *morph_list):
@@ -177,11 +181,18 @@ class SoftBinder:
             maxdist = max(dists)
             if mindist < epsilon2:
                 self.dists_asset.append(-1)
-                self.bindings.append({item[1]: bigval for item in pdata if item[2] < epsilon2})
+                self.bindings.append(
+                    {item[1]: bigval for item in pdata if item[2] < epsilon2}
+                )
             else:
                 self.dists_asset.append(mindist)
                 self.revset.update(p[1] for p in pdata)
-                self.bindings.append({idx: (1 - (dist / maxdist)) / (max(dist, epsilon)) for _, idx, dist in pdata})
+                self.bindings.append(
+                    {
+                        idx: (1 - (dist / maxdist)) / (max(dist, epsilon))
+                        for _, idx, dist in pdata
+                    }
+                )
 
     # calculate binding based on distance from asset vertices to character faces
     def calc_binding_direct(self):
@@ -190,7 +201,9 @@ class SoftBinder:
         verts = self.char_geom.verts
         faces = self.char_geom.faces
         bvh = self.char_geom.bvh
-        for i, (v, bdist, binding) in enumerate(zip(self.asset_verts, self.dists_asset, self.bindings)):
+        for i, (v, bdist, binding) in enumerate(
+            zip(self.asset_verts, self.dists_asset, self.bindings, strict=False)
+        ):
             if bdist < epsilon2:
                 continue
             bdist *= 0.75
@@ -198,8 +211,12 @@ class SoftBinder:
                 face = faces[idx]
                 self.dists_asset[i] = min(self.dists_asset[i], fdist)
                 fdist = (1 - fdist / bdist) / max(fdist, epsilon)
-                for vi, bw in zip(face, mathutils.interpolate.poly_3d_calc(verts[face].tolist(), loc)):
-                    binding[vi] = max(binding.get(vi, 0), bw*fdist)
+                for vi, bw in zip(
+                    face,
+                    mathutils.interpolate.poly_3d_calc(verts[face].tolist(), loc),
+                    strict=False,
+                ):
+                    binding[vi] = max(binding.get(vi, 0), bw * fdist)
 
     def calc_binding_reverse(self, asset_geom):
         dthresh = min(max(self.dists_asset), dist_thresh)
@@ -216,7 +233,11 @@ class SoftBinder:
                 continue
             face = faces[idx]
             coeff = (1 - fdist / dthresh) / max(fdist, epsilon2)
-            for vi, bw in zip(face, mathutils.interpolate.poly_3d_calc(verts[face].tolist(), loc)):
+            for vi, bw in zip(
+                face,
+                mathutils.interpolate.poly_3d_calc(verts[face].tolist(), loc),
+                strict=False,
+            ):
                 if self.dists_asset[vi] > fdist:
                     d = self.bindings[vi]
                     d[i] = max(d.get(i, 0), bw * coeff)
@@ -242,24 +263,36 @@ class HardBinder(SoftBinder):
             self.revset.update(face)
             self.dists_asset.append(fdist)
             fdist = 1 / max(fdist, epsilon)
-            self.bindings.append({vi: bw*fdist
-                for vi, bw in zip(face, mathutils.interpolate.poly_3d_calc(verts[face].tolist(), loc))})
+            self.bindings.append(
+                {
+                    vi: bw * fdist
+                    for vi, bw in zip(
+                        face,
+                        mathutils.interpolate.poly_3d_calc(verts[face].tolist(), loc),
+                        strict=False,
+                    )
+                }
+            )
 
     def calc_binding_kd(self):
         kd = self.char_geom.kd
-        for v, fdist, binding in zip(self.asset_verts, self.dists_asset, self.bindings):
+        for v, fdist, binding in zip(
+            self.asset_verts, self.dists_asset, self.bindings, strict=False
+        ):
             if fdist < epsilon2:
                 continue
             fdist = min(fdist * 1.5, fdist + dist_thresh)
             kdata = kd.find_range(v, fdist)
             if len(kdata) < 2:
                 continue
-            if len(kdata)>24:
+            if len(kdata) > 24:
                 kdata = kdata[:24]
             coeff = 2 / (fdist - min([item[2] for item in kdata]))
             for _, idx, dist in kdata:
                 self.revset.add(idx)
-                binding[idx] = max(binding.get(idx, 0), (fdist - dist) * coeff / max(dist, epsilon))
+                binding[idx] = max(
+                    binding.get(idx, 0), (fdist - dist) * coeff / max(dist, epsilon)
+                )
 
     def initial_bind(self, t: utils.Timer):
         self.calc_binding_direct()
@@ -312,12 +345,15 @@ class FitCalculator:
 
     def _get_asset_geom(self, data) -> Geometry:
         data = get_mesh(data)
-        return self._cache_get("obj_" + data.get("charmorph_fit_id", data.name), lambda: geom_mesh(data))
+        return self._cache_get(
+            "obj_" + data.get("charmorph_fit_id", data.name), lambda: geom_mesh(data)
+        )
 
     def _get_fold_geom(self, afd: AssetFitData) -> Geometry:
         def get_func():
             fold = afd.conf.fold
             return Geometry(fold.verts, fold.faces)
+
         return self._cache_get("fold_" + afd.conf.dirpath, get_func)
 
     def _add_asset_data(self, _asset):
@@ -356,10 +392,15 @@ class FitCalculator:
         if not isinstance(target, AssetFitData):
             target = AssetFitData(target)
         fold = target.conf.fold
-        geom = target.geom if custom_geom or fold is None else self._get_fold_geom(target)
+        geom = (
+            target.geom if custom_geom or fold is None else self._get_fold_geom(target)
+        )
         binding = self._calc_binding_internal(geom.verts, target, geom)
-        return FitBinding(binding) if fold is None else FitBinding(
-            binding, (fold.pos, fold.idx, fold.weights))
+        return (
+            FitBinding(binding)
+            if fold is None
+            else FitBinding(binding, (fold.pos, fold.idx, fold.weights))
+        )
 
     def get_binding(self, target) -> FitBinding:
         return self._get_binding(target)
@@ -385,8 +426,10 @@ class FitCalculator:
         if not isinstance(target, AssetFitData):
             target = self._get_asset_data(target)
         utils.import_vg(
-            target.obj, self._transfer_weights_get(target.binding, vg_data),
-            bpy.context.window_manager.charmorph_ui.fitting_weights_ovr)
+            target.obj,
+            self._transfer_weights_get(target.binding, vg_data),
+            bpy.context.window_manager.charmorph_ui.fitting_weights_ovr,
+        )
 
 
 class MorpherFitCalculator(FitCalculator):
@@ -401,7 +444,9 @@ class MorpherFitCalculator(FitCalculator):
     def _get_asset_conf(self, obj):
         if not obj:
             return charlib.Asset
-        return self.mcore.char.assets.get(obj.data.get("charmorph_asset"), charlib.Asset)
+        return self.mcore.char.assets.get(
+            obj.data.get("charmorph_asset"), charlib.Asset
+        )
 
     def _add_asset_data(self, afd):
         afd.conf = self._get_asset_conf(afd.obj)
@@ -419,7 +464,12 @@ def _calc_binding_kd(kd, verts, _epsilon, n):
     for v in verts:
         pdata = kd.find_n(v, n)
         maxdist = max([p[2] for p in pdata])
-        result.append({idx: (1 - (dist / maxdist)) / (max(dist, _epsilon)) for _, idx, dist in pdata})
+        result.append(
+            {
+                idx: (1 - (dist / maxdist)) / (max(dist, _epsilon))
+                for _, idx, dist in pdata
+            }
+        )
     return result
 
 
@@ -433,8 +483,14 @@ def _calc_binding_reverse(bind_dict, char_geom, asset_geom):
         if idx is None:
             continue
         face = faces[idx]
-        fdist = (1 - fdist / dist_thresh) / max(fdist, 1e-15)  # using lower epsilon to avoid some artifacts
-        for vi, bw in zip(face, mathutils.interpolate.poly_3d_calc([verts[i] for i in face], loc)):
+        fdist = (1 - fdist / dist_thresh) / max(
+            fdist, 1e-15
+        )  # using lower epsilon to avoid some artifacts
+        for vi, bw in zip(
+            face,
+            mathutils.interpolate.poly_3d_calc([verts[i] for i in face], loc),
+            strict=False,
+        ):
             d = bind_dict[vi]
             d[i] = d.get(i, 0) + bw * fdist
 
@@ -463,4 +519,6 @@ class RiggerFitCalculator(FitCalculator):
         return FitBinding(result)
 
     def transfer_weights_get(self, obj, vg_data, cutoff=1e-4):
-        return self._transfer_weights_get(self._get_asset_data(obj).binding, vg_data, cutoff)
+        return self._transfer_weights_get(
+            self._get_asset_data(obj).binding, vg_data, cutoff
+        )

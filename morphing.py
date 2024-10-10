@@ -19,10 +19,11 @@
 # Copyright (C) 2020-2022 Michael Vigovsky
 
 import logging
+
 import bpy  # pylint: disable=import-error
 
-from .lib import morpher, fit_calc, utils
 from .common import manager
+from .lib import fit_calc, morpher, utils
 
 logger = logging.getLogger(__name__)
 
@@ -43,11 +44,13 @@ class OpResetChar(bpy.types.Operator):
         mcore.obj.data["cm_morpher"] = "ext"
 
         new_morpher = morpher.get(mcore.obj)
-        if (new_morpher.error and not new_morpher.alt_topo_buildable) or not new_morpher.core.has_morphs():
+        if (
+            new_morpher.error and not new_morpher.alt_topo_buildable
+        ) or not new_morpher.core.has_morphs():
             if new_morpher.error:
-                self.report({'ERROR'}, new_morpher.error)
+                self.report({"ERROR"}, new_morpher.error)
             else:
-                self.report({'ERROR'}, "Error - no morphs found")
+                self.report({"ERROR"}, "Error - no morphs found")
             del mcore.obj.data["cm_morpher"]
             return {"CANCELLED"}
         manager.update_morpher(new_morpher)
@@ -77,7 +80,11 @@ class OpBuildAltTopo(bpy.types.Operator):
 
     @classmethod
     def poll(cls, _):
-        return manager.morpher and manager.morpher.core.alt_topo_buildable and manager.morpher.core.has_morphs()
+        return (
+            manager.morpher
+            and manager.morpher.core.alt_topo_buildable
+            and manager.morpher.core.has_morphs()
+        )
 
     def execute(self, context):  # pylint: disable=no-self-use
         ui = context.window_manager.charmorph_ui
@@ -90,8 +97,11 @@ class OpBuildAltTopo(bpy.types.Operator):
             obj.data["cm_alt_topo"] = "sk"
             manager.update_morpher(morpher.get(obj))
             return {"FINISHED"}
-        result = fit_calc.FitCalculator(fit_calc.geom_morpher_final(mcore))\
-            .get_binding(obj).fit(mcore.full_basis - mcore.get_final())
+        result = (
+            fit_calc.FitCalculator(fit_calc.geom_morpher_final(mcore))
+            .get_binding(obj)
+            .fit(mcore.full_basis - mcore.get_final())
+        )
         result += utils.get_morphed_numpy(obj)
         result = result.reshape(-1)
         if btype == "K":
@@ -119,15 +129,26 @@ class UIProps:
     relative_meta: bpy.props.BoolProperty(
         name="Relative meta props",
         description="Adjust meta props relatively",
-        default=True)
+        default=True,
+    )
     meta_materials: bpy.props.EnumProperty(
         name="Materials",
         description="How changing meta properties will affect materials",
         default="A",
         items=[
             ("N", "None", "Don't change materials"),
-            ("A", "Absolute", "Change materials according to absolute value of meta property"),
-            ("R", "Relative", "Change materials according to relative value of meta property")])
+            (
+                "A",
+                "Absolute",
+                "Change materials according to absolute value of meta property",
+            ),
+            (
+                "R",
+                "Relative",
+                "Change materials according to relative value of meta property",
+            ),
+        ],
+    )
     morph_filter: bpy.props.StringProperty(
         name="Filter",
         description="Show only morphs matching this name",
@@ -138,44 +159,54 @@ class UIProps:
         description="Clamp properties to (-1..1) so they remain in realistic range",
         get=lambda _: manager.morpher.core.clamp,
         set=lambda _, value: manager.morpher.set_clamp(value),
-        update=lambda _ui, _: manager.morpher.update())
+        update=lambda _ui, _: manager.morpher.update(),
+    )
     morph_l1: bpy.props.EnumProperty(
         name="Type",
         description="Choose character type",
         items=lambda _ui, _: manager.morpher.L1_list,
         get=lambda _: manager.morpher.L1_idx,
         set=lambda _, value: manager.morpher.set_L1_by_idx(value),
-        options={"SKIP_SAVE"})
+        options={"SKIP_SAVE"},
+    )
     morph_category: bpy.props.EnumProperty(
         name="Category",
-        items=lambda _ui, _:
-            [("<None>", "<None>", "Hide all morphs"), ("<All>", "<All>", "Show all morphs")]
-            + [(name, name, "") for name in manager.morpher.categories],
-        description="Select morphing categories to show")
+        items=lambda _ui, _: [
+            ("<None>", "<None>", "Hide all morphs"),
+            ("<All>", "<All>", "Show all morphs"),
+        ]
+        + [(name, name, "") for name in manager.morpher.categories],
+        description="Select morphing categories to show",
+    )
     morph_preset: bpy.props.EnumProperty(
         name="Presets",
         items=lambda _ui, _: manager.morpher.presets_list,
         description="Choose morphing preset",
         update=lambda ui, _: manager.morpher.apply_morph_data(
-            manager.morpher.presets.get(ui.morph_preset), ui.morph_preset_mix))
+            manager.morpher.presets.get(ui.morph_preset), ui.morph_preset_mix
+        ),
+    )
     morph_preset_mix: bpy.props.BoolProperty(
         name="Mix with current",
         description="Mix selected preset with current morphs",
-        default=False)
+        default=False,
+    )
     alt_topo_build_type: bpy.props.EnumProperty(
         name="Alt topo type",
         description="Type of alt topo to build",
         default="P",
         items=[
             ("K", "Shapekey", "Store alt topo basis in shapekey"),
-            ("P", "Separate mesh", "Store alt topo basis in separate mesh")])
+            ("P", "Separate mesh", "Store alt topo basis in separate mesh"),
+        ],
+    )
 
 
 class CHARMORPH_PT_Morphing(bpy.types.Panel):
     bl_label = "Morphing"
     bl_parent_id = "VIEW3D_PT_CharMorph"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_order = 2
 
     @classmethod
@@ -229,7 +260,7 @@ class CHARMORPH_PT_Morphing(bpy.types.Panel):
                 col.label(text="You can reset the character")
                 col.label(text="to resume morphing")
                 col.separator()
-                col.operator('charmorph.reset_char')
+                col.operator("charmorph.reset_char")
             else:
                 self.layout.label(text="No morphing data found")
             return
@@ -280,18 +311,28 @@ class CHARMORPH_PT_Morphing(bpy.types.Panel):
 class CHARMORPH_PT_Materials(bpy.types.Panel):
     bl_label = "Materials"
     bl_parent_id = "VIEW3D_PT_CharMorph"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 6
 
     @classmethod
     def poll(cls, _):
-        return manager.morpher and manager.morpher.materials and manager.morpher.materials.props
+        return (
+            manager.morpher
+            and manager.morpher.materials
+            and manager.morpher.materials.props
+        )
 
     def draw(self, _):
         for _, prop in manager.morpher.materials.get_node_outputs():
             self.layout.prop(prop, "default_value", text=prop.node.label)
 
 
-classes = [OpResetChar, OpBuildAltTopo, OpProceedSlowMorphing, CHARMORPH_PT_Morphing, CHARMORPH_PT_Materials]
+classes = [
+    OpResetChar,
+    OpBuildAltTopo,
+    OpProceedSlowMorphing,
+    CHARMORPH_PT_Morphing,
+    CHARMORPH_PT_Materials,
+]

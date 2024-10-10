@@ -18,7 +18,12 @@
 #
 # Copyright (C) 2022 Michael Vigovsky
 
-import os, abc, json, logging, numpy
+import abc
+import json
+import logging
+import os
+
+import numpy
 
 from . import utils
 
@@ -97,7 +102,7 @@ class LazyMorph(metaclass=abc.ABCMeta):
 
 
 class MinMaxMorphData:
-    __slots__ = "name", "data", "min", "max"
+    __slots__ = "data", "max", "min", "name"
 
     def __init__(self, name, data, minval=0, maxval=1):
         self.name = name
@@ -157,9 +162,9 @@ class MorphPack:
 
         full_pos = 0
         part_pos = 0
-        for name, i in zip(names, z["cnt"]):
+        for name, i in zip(names, z["cnt"], strict=False):
             if i >= 0:
-                pos2 = part_pos + i
+                pos2 = part_pos + int(i)
                 item = (idx[part_pos:pos2], delta[part_pos:pos2])
                 part_pos = pos2
             else:
@@ -202,7 +207,7 @@ class LazyMorphFile(LazyMorph):
 
 
 class LazyPackedMorph(LazyMorph):
-    __slots__ = "pack", "idx"
+    __slots__ = "idx", "pack"
     pack: MorphPack
     idx: int
 
@@ -273,14 +278,21 @@ class MorphStorage:
         if item.get("separator"):
             return Separator
         name = item.get("morph")
-        return MinMaxMorphData(name, self.get_lazy(level, *(names + (name,))), item.get("min", 0), item.get("max", 1))
+        return MinMaxMorphData(
+            name,
+            self.get_lazy(level, *(names + (name,))),
+            item.get("min", 0),
+            item.get("max", 1),
+        )
 
     def _enum_dir(self, path: str, lazy_class, existing_names: set):
         if not os.path.isdir(path):
             return
         for name in sorted(os.listdir(path)):
             pathname = os.path.join(path, name)
-            if (name.endswith(".npz") or name.endswith(".npy")) and os.path.isfile(pathname):
+            if (name.endswith(".npz") or name.endswith(".npy")) and os.path.isfile(
+                pathname
+            ):
                 existing_names.add(name)
                 yield MinMaxMorphData(name[:-4], lazy_class(pathname))
 
@@ -329,7 +341,10 @@ class MorphImporter:
 
     def _create_morph_sk(self, prefix, morph):
         if morph is Separator:
-            self.obj.shape_key_add(name=f"---- sep-{self._counter_lev}-{self._counter_cnt} ----", from_mix=False)
+            self.obj.shape_key_add(
+                name=f"---- sep-{self._counter_lev}-{self._counter_cnt} ----",
+                from_mix=False,
+            )
             self._counter_cnt += 1
             return None
 
@@ -370,7 +385,9 @@ class MorphImporter:
         L2 = [(morph, "") for morph in self.storage.enum(2)]
         for morph in list(self.storage.enum(1)):
             L1.append(morph)
-            L2.extend((morph2, morph.name) for morph2 in self.storage.enum(2, morph.name))
+            L2.extend(
+                (morph2, morph.name) for morph2 in self.storage.enum(2, morph.name)
+            )
 
         self._counter_lev = 2
         self._counter_cnt = 1
@@ -401,7 +418,8 @@ class MorphImporter:
         lst.extend(
             (morph3, morph1.name)
             for morph1 in self.storage.enum(1)
-            for morph3 in self.storage.enum(3, morph1.name))
+            for morph3 in self.storage.enum(3, morph1.name)
+        )
 
         self._counter_lev = 3
         self._counter_cnt = 1
@@ -463,7 +481,10 @@ class MorphCombiner:
         if morph_name in target:
             target_morph = target[morph_name]
             if len(target_morph.data) != cnt:
-                logger.error("L2 combo morph conflict: different dimension count on %s, skipping", morph.name)
+                logger.error(
+                    "L2 combo morph conflict: different dimension count on %s, skipping",
+                    morph.name,
+                )
                 return
         else:
             target_morph = MinMaxMorph(morph_name, [None] * cnt, 0, 0)
@@ -509,7 +530,8 @@ def charmorph_to_mblab(data: dict):
             for sublist, v in (
                 ([("character_" + k), ("last_character_" + k)], v)
                 for k, v in data.get("meta", {}).items()
-            ) for k in sublist
+            )
+            for k in sublist
         },
         "materialproperties": data.get("materials"),
         "type": data.get("type", ()),
@@ -517,7 +539,7 @@ def charmorph_to_mblab(data: dict):
 
 
 def load_morph_data(fn: str):
-    with open(fn, "r", encoding="utf-8") as f:
+    with open(fn, encoding="utf-8") as f:
         if fn[-5:] == ".yaml":
             return utils.load_yaml(f)
         if fn[-5:] == ".json":

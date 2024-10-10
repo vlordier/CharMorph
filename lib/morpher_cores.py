@@ -99,7 +99,11 @@ class MorpherCore(utils.ObjTracker):
 
     @utils.lazyproperty
     def full_basis(self) -> numpy.ndarray:
-        return self.char.np_basis if self.char.np_basis is not None else utils.get_basis_numpy(self.obj)
+        return (
+            self.char.np_basis
+            if self.char.np_basis is not None
+            else utils.get_basis_numpy(self.obj)
+        )
 
     def get_basis_alt_topo(self):
         return self.full_basis
@@ -137,7 +141,13 @@ class MorpherCore(utils.ObjTracker):
 
 
 def get_combo_item_value(arr_idx, values):
-    return max(sum(val * ((arr_idx >> val_idx & 1) * 2 - 1) for val_idx, val in enumerate(values)), 0)
+    return max(
+        sum(
+            val * ((arr_idx >> val_idx & 1) * 2 - 1)
+            for val_idx, val in enumerate(values)
+        ),
+        0,
+    )
 
 
 def enum_combo_names(name):
@@ -181,9 +191,11 @@ class ShapeKeysMorpher(MorpherCore):
 
         L2_key = self._get_L2_morph_key() or ""
         for sk in self.obj.data.shape_keys.key_blocks:
-            if sk.name.startswith("L2_")\
-                    and not sk.name.startswith("L2__")\
-                    and not sk.name.startswith(f"L2_{L2_key}_"):
+            if (
+                sk.name.startswith("L2_")
+                and not sk.name.startswith("L2__")
+                and not sk.name.startswith(f"L2_{L2_key}_")
+            ):
                 sk.value = 0
 
     # scan object shape keys and convert them to dictionary
@@ -235,7 +247,11 @@ class ShapeKeysMorpher(MorpherCore):
             prefix = f"L2_{key}_"
             for sk in self.obj.data.shape_keys.key_blocks:
                 if sk.name.startswith(prefix):
-                    combiner.add_morph(morphs.MinMaxMorphData(sk.name[len(prefix):], sk, sk.slider_min, sk.slider_max))
+                    combiner.add_morph(
+                        morphs.MinMaxMorphData(
+                            sk.name[len(prefix) :], sk, sk.slider_min, sk.slider_max
+                        )
+                    )
 
         for k, v in combiner.morphs_combo.items():
             names = list(enum_combo_names(k))
@@ -278,11 +294,15 @@ class ShapeKeysMorpher(MorpherCore):
     def prop_get(self, name):
         morph = self.morphs_l2_dict[name]
         if self.is_combo_morph(morph):
-            return sum(combo_morpher.get(idx) for combo_morpher, idx in morph.data) / len(morph.data)
+            return sum(
+                combo_morpher.get(idx) for combo_morpher, idx in morph.data
+            ) / len(morph.data)
         if len(morph.data) == 1:
             return morph.data[0].value
         skmin, skmax = tuple(morph.data)
-        return (0 if skmax is None else skmax.value) - (0 if skmin is None else skmin.value)
+        return (0 if skmax is None else skmax.value) - (
+            0 if skmin is None else skmin.value
+        )
 
     def prop_set(self, name, value):
         morph = self.morphs_l2_dict[name]
@@ -327,6 +347,7 @@ class ShapeKeysMorpher(MorpherCore):
             return
 
         basis_cache = {}
+
         def get_basis(sk):
             result = basis_cache.get(sk)
             if result is not None:
@@ -348,7 +369,7 @@ class ShapeKeysMorpher(MorpherCore):
                     sk.data.foreach_get("co", arr)
                     arr -= get_basis(sk.relative_key)
 
-                    morph.name = sk.name[len(prefix):]
+                    morph.name = sk.name[len(prefix) :]
                     morph.min = sk.slider_min
                     morph.max = sk.slider_max
 
@@ -433,11 +454,16 @@ class NumpyMorpher(MorpherCore):
             morph.apply(self.morphed, self.prop_get_clamped(morph.name))
 
         for name, morph in self.morphs_combo.items():
-            values = [self.prop_get_clamped(morph_name) for morph_name in enum_combo_names(name)]
+            values = [
+                self.prop_get_clamped(morph_name)
+                for morph_name in enum_combo_names(name)
+            ]
             data = morph.data
             coeff = 2 / len(data)
             for i in range(len(data)):
-                morph.get_morph(i).apply(self.morphed, get_combo_item_value(i, values) * coeff)
+                morph.get_morph(i).apply(
+                    self.morphed, get_combo_item_value(i, values) * coeff
+                )
 
     def update(self):
         super().update()

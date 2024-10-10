@@ -18,10 +18,15 @@
 #
 # Copyright (C) 2021 Michael Vigovsky
 
-import os, logging, json
-import bpy, bpy_extras, mathutils  # pylint: disable=import-error
+import json
+import logging
+import os
 
-from ..lib import rigging, drivers, utils
+import bpy
+import bpy_extras
+import mathutils  # pylint: disable=import-error
+
+from ..lib import drivers, rigging, utils
 from . import vg_calc
 
 logger = logging.getLogger(__name__)
@@ -63,7 +68,9 @@ def joint_list_extended(context, xmirror):
         for co2 in checklist:
             for _, jid, _ in kd.find_range(co2, 0.00001):
                 bone2 = bones[jid // 2]
-                if list(utils.bone_get_collections(bone2)) != list(utils.bone_get_collections(bone)):
+                if list(utils.bone_get_collections(bone2)) != list(
+                    utils.bone_get_collections(bone)
+                ):
                     continue
                 attr = "head" if jid & 1 == 0 else "tail"
                 name = f"joint_{bone2.name}_{attr}"
@@ -85,10 +92,12 @@ class OpStoreRoll(bpy.types.Operator):
 
     def execute(self, context):
         for bone in context.selected_editable_bones:
-            for axis in ('x', 'z'):
+            for axis in ("x", "z"):
                 if axis != self.axis and "charmorph_axis_" + axis in bone:
                     del bone["charmorph_axis_" + axis]
-            bone["charmorph_axis_" + self.axis] = list(getattr(bone, self.axis + "_axis"))
+            bone["charmorph_axis_" + self.axis] = list(
+                getattr(bone, self.axis + "_axis")
+            )
         return {"FINISHED"}
 
 
@@ -148,16 +157,24 @@ class OpCalcVg(bpy.types.Operator):
 class OpRigifyFinalize(bpy.types.Operator):
     bl_idname = "cmedit.rigify_finalize"
     bl_label = "Finalize Rigify rig"
-    bl_description = "Fix Rigify rig to make it suitable for char (in combo box)."\
+    bl_description = (
+        "Fix Rigify rig to make it suitable for char (in combo box)."
         "It adds deform flag to necessary bones and fixes facial bendy bones"
+    )
     bl_options = {"UNDO"}
 
     @classmethod
     def poll(cls, context):
-        return context.object and context.object.type == "ARMATURE" and context.window_manager.cmedit_ui.char_obj
+        return (
+            context.object
+            and context.object.type == "ARMATURE"
+            and context.window_manager.cmedit_ui.char_obj
+        )
 
     def execute(self, context):  # pylint: disable=no-self-use
-        rigging.rigify_finalize(context.object, context.window_manager.cmedit_ui.char_obj)
+        rigging.rigify_finalize(
+            context.object, context.window_manager.cmedit_ui.char_obj
+        )
         return {"FINISHED"}
 
 
@@ -167,16 +184,18 @@ class OpRigifyTweaks(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
     bl_description = "Apply rigify tweaks from yaml file"
     bl_options = {"UNDO"}
 
-    filter_glob: bpy.props.StringProperty(default="*.yaml", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.yaml", options={"HIDDEN"})
 
     @classmethod
     def poll(cls, context):
         return context.object and context.object.type == "ARMATURE"
 
     def execute(self, context):  # pylint: disable=no-self-use
-        with open(self.filepath, "r", encoding="utf-8") as f:
+        with open(self.filepath, encoding="utf-8") as f:
             tweaks = utils.load_yaml(f)
-        pre_tweaks, editmode_tweaks, post_tweaks = rigging.unpack_tweaks(os.path.dirname(self.filepath), tweaks)
+        pre_tweaks, editmode_tweaks, post_tweaks = rigging.unpack_tweaks(
+            os.path.dirname(self.filepath), tweaks
+        )
         old_mode = context.mode
         if old_mode.startswith("EDIT_"):
             old_mode = "EDIT"
@@ -206,7 +225,11 @@ class OpCleanupJoints(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.window_manager.cmedit_ui.char_obj and context.object and context.object.type == "ARMATURE"
+        return (
+            context.window_manager.cmedit_ui.char_obj
+            and context.object
+            and context.object.type == "ARMATURE"
+        )
 
     def execute(self, context):
         char = context.window_manager.cmedit_ui.char_obj
@@ -217,7 +240,7 @@ class OpCleanupJoints(bpy.types.Operator):
             if attr != "head" or not utils.is_true(bone.get("charmorph_connected"))
         }
         if len(joints) == 0:
-            self.report({'ERROR'}, "No joints found")
+            self.report({"ERROR"}, "No joints found")
             return {"CANCELLED"}
 
         for vg in list(char.vertex_groups):
@@ -258,10 +281,12 @@ class OpBBoneHandles(bpy.types.Operator):
 class OpDrExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_idname = "cmedit.dr_export"
     bl_label = "Export drivers"
-    bl_description = 'Export rig drivers. Have rig selected And character mesh chosen above'
+    bl_description = (
+        "Export rig drivers. Have rig selected And character mesh chosen above"
+    )
     filename_ext = ".json"
 
-    filter_glob: bpy.props.StringProperty(default="*.json", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.json", options={"HIDDEN"})
 
     @classmethod
     def poll(cls, context):
@@ -278,10 +303,12 @@ class OpDrExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
 class OpDrImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
     bl_idname = "cmedit.dr_import"
     bl_label = "Import drivers"
-    bl_description = "Import rig drivers. Have rig selected And character mesh chosen above."
+    bl_description = (
+        "Import rig drivers. Have rig selected And character mesh chosen above."
+    )
     bl_options = {"UNDO"}
 
-    filter_glob: bpy.props.StringProperty(default="*.json", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.json", options={"HIDDEN"})
     overwrite: bpy.props.BoolProperty(
         name="Overwrite existing drivers",
         description="Overwrite any existing drivers with imported ones",
@@ -296,8 +323,11 @@ class OpDrImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
     def execute(self, context):
         ui = context.window_manager.cmedit_ui
         drivers.dimport(
-            utils.parse_file(self.filepath, json.load, {}), self.overwrite,
-            char=ui.char_obj, rig=context.object)
+            utils.parse_file(self.filepath, json.load, {}),
+            self.overwrite,
+            char=ui.char_obj,
+            rig=context.object,
+        )
         return {"FINISHED"}
 
 
@@ -319,8 +349,8 @@ class OpDrClean(bpy.types.Operator):
 class CMEDIT_PT_Rigging(bpy.types.Panel):
     bl_label = "Rigging"
     bl_parent_id = "VIEW3D_PT_CMEdit"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_category = "CharMorph"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 1
@@ -343,5 +373,17 @@ class CMEDIT_PT_Rigging(bpy.types.Panel):
         l.operator("cmedit.joints_to_vg")
 
 
-classes = (OpJointsToVG, OpCalcVg, OpRigifyFinalize, OpCleanupJoints, OpBBoneHandles, OpRigifyTweaks,
-           OpDrExport, OpDrImport, OpDrClean, OpStoreRollX, OpStoreRollZ, CMEDIT_PT_Rigging)
+classes = (
+    OpJointsToVG,
+    OpCalcVg,
+    OpRigifyFinalize,
+    OpCleanupJoints,
+    OpBBoneHandles,
+    OpRigifyTweaks,
+    OpDrExport,
+    OpDrImport,
+    OpDrClean,
+    OpStoreRollX,
+    OpStoreRollZ,
+    CMEDIT_PT_Rigging,
+)

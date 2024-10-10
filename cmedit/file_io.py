@@ -18,11 +18,18 @@
 #
 # Copyright (C) 2021-2022 Michael Vigovsky
 
-import os, re, json, numpy
-import bpy, bpy_extras, bmesh, idprop  # pylint: disable=import-error
+import json
+import os
+import re
+
+import bmesh
+import bpy
+import bpy_extras
+import idprop  # pylint: disable=import-error
+import numpy
 
 from ..lib import morphs, utils
-from ..lib.hair import update_hair, export_hair
+from ..lib.hair import export_hair, update_hair
 
 prop_precision = bpy.props.EnumProperty(
     name="Precision",
@@ -31,7 +38,7 @@ prop_precision = bpy.props.EnumProperty(
     items=[
         ("32", "32 bits", "IEEE Single precision floating point"),
         ("64", "64 bits", "IEEE Double precision floating point"),
-    ]
+    ],
 )
 
 
@@ -45,7 +52,7 @@ class OpHairExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_description = "Export hairstyle to .npz file"
     filename_ext = ".npz"
 
-    filter_glob: bpy.props.StringProperty(default="*.npz", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.npz", options={"HIDDEN"})
     precision: prop_precision
 
     @classmethod
@@ -53,7 +60,12 @@ class OpHairExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
         return context.object and context.object.particle_systems.active
 
     def execute(self, context):
-        export_hair(context.object, context.object.particle_systems.active_index, self.filepath, float_dtype(self.precision))
+        export_hair(
+            context.object,
+            context.object.particle_systems.active_index,
+            self.filepath,
+            float_dtype(self.precision),
+        )
         return {"FINISHED"}
 
 
@@ -63,7 +75,7 @@ class OpHairImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
     bl_description = "Load saved hairstyle from .npz file (will only work if particle and key counts are unchanged)"
     bl_options = {"UNDO"}
 
-    filter_glob: bpy.props.StringProperty(default="*.npz", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.npz", options={"HIDDEN"})
 
     @classmethod
     def poll(cls, context):
@@ -71,14 +83,16 @@ class OpHairImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
 
     def execute(self, context):
         z = numpy.load(self.filepath)
-        update_hair(context.object, z["cnt"], numpy.concatenate((((0, 0, 0),), z["data"])))
+        update_hair(
+            context.object, z["cnt"], numpy.concatenate((((0, 0, 0),), z["data"]))
+        )
         return {"FINISHED"}
 
 
 class DirExport(bpy.types.Operator):
     precision: prop_precision
-    directory: bpy.props.StringProperty(subtype='DIR_PATH')
-    filter_folder: bpy.props.BoolProperty(default=True, options={'HIDDEN'})
+    directory: bpy.props.StringProperty(subtype="DIR_PATH")
+    filter_folder: bpy.props.BoolProperty(default=True, options={"HIDDEN"})
 
     @classmethod
     def poll(cls, context):
@@ -88,7 +102,7 @@ class DirExport(bpy.types.Operator):
         if not self.directory:
             self.directory = os.path.dirname(context.blend_data.filepath)
         context.window_manager.fileselect_add(self)
-        return {'RUNNING_MODAL'}
+        return {"RUNNING_MODAL"}
 
 
 class OpAllHairExport(DirExport):
@@ -98,7 +112,12 @@ class OpAllHairExport(DirExport):
 
     def execute(self, context):
         for i, psys in enumerate(context.object.particle_systems):
-            export_hair(context.object, i, os.path.join(self.directory, psys.name + ".npz"), float_dtype(self.precision))
+            export_hair(
+                context.object,
+                i,
+                os.path.join(self.directory, psys.name + ".npz"),
+                float_dtype(self.precision),
+            )
         return {"FINISHED"}
 
 
@@ -121,7 +140,7 @@ class OpVgExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_description = "Export vertex groups matching regex"
     filename_ext = ".npz"
 
-    filter_glob: bpy.props.StringProperty(default="*.npz", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.npz", options={"HIDDEN"})
     precision: prop_precision
     regex: bpy.props.StringProperty(
         name="VG regex",
@@ -143,10 +162,10 @@ class OpVgExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
 
         numpy.savez_compressed(
             self.filepath,
-            names=b'\0'.join(name.encode("utf-8") for name in names),
+            names=b"\0".join(name.encode("utf-8") for name in names),
             cnt=numpy.array(cnt, dtype=get_bits(cnt)),
             idx=flatten(idx, numpy.uint16),
-            weights=flatten(weights, float_dtype(self.precision))
+            weights=flatten(weights, float_dtype(self.precision)),
         )
 
         return {"FINISHED"}
@@ -155,17 +174,22 @@ class OpVgExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
 class OpFaceExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_idname = "cmedit.face_export"
     bl_label = "Export faces"
-    bl_description = 'Export full face list to npy file'
+    bl_description = "Export full face list to npy file"
     filename_ext = ".npy"
 
-    filter_glob: bpy.props.StringProperty(default="*.npy", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.npy", options={"HIDDEN"})
 
     @classmethod
     def poll(cls, context):
         return context.object and context.object.type == "MESH"
 
     def execute(self, context):
-        numpy.save(self.filepath, numpy.array([f.vertices for f in context.object.data.polygons]).astype(dtype=numpy.uint16))
+        numpy.save(
+            self.filepath,
+            numpy.array([f.vertices for f in context.object.data.polygons]).astype(
+                dtype=numpy.uint16
+            ),
+        )
         return {"FINISHED"}
 
 
@@ -175,7 +199,7 @@ class OpVgImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
     bl_description = "Import vertex groups from npz file"
     bl_options = {"UNDO"}
 
-    filter_glob: bpy.props.StringProperty(default="*.npz", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.npz", options={"HIDDEN"})
     overwrite: bpy.props.BoolProperty(
         name="VG overwrite",
         description="Overwrite existing vertex groups with imported ones",
@@ -183,7 +207,11 @@ class OpVgImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
 
     @classmethod
     def poll(cls, context):
-        return context.object and context.object.type == "MESH" and context.mode == "OBJECT"
+        return (
+            context.object
+            and context.object.type == "MESH"
+            and context.mode == "OBJECT"
+        )
 
     def execute(self, context):
         utils.import_vg(context.object, self.filepath, self.overwrite)
@@ -196,16 +224,20 @@ class OpBoneExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_description = 'Export bone settings (offsets, roll). Must be in edit mode when exporting in other than "Props only" mode'
     filename_ext = ".yaml"
 
-    filter_glob: bpy.props.StringProperty(default="*.yaml", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.yaml", options={"HIDDEN"})
     mode: bpy.props.EnumProperty(
         name="Export mode",
         description="Bones export mode",
         default="N",
         items=[
-            ("N", "Props only", "Export data only where charmorph_* custom props are present"),
+            (
+                "N",
+                "Props only",
+                "Export data only where charmorph_* custom props are present",
+            ),
             ("X", "X axis", "Export X axis for all bones"),
             ("Z", "Z axis", "Export Z axis for all bones"),
-        ]
+        ],
     )
 
     @classmethod
@@ -248,7 +280,7 @@ class OpExportL1(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_description = "Export selected shapekey as L1 morph"
     filename_ext = ".npy"
 
-    filter_glob: bpy.props.StringProperty(default="*.npy", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.npy", options={"HIDDEN"})
     precision: prop_precision
 
     @classmethod
@@ -267,7 +299,7 @@ class OpExportL1(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
 
 
 def morph_idx_epsilon(diff: numpy.ndarray, epsilon: float) -> numpy.ndarray:
-    idx = ((diff ** 2).sum(1) > epsilon ** 2).nonzero()[0]
+    idx = ((diff**2).sum(1) > epsilon**2).nonzero()[0]
     return idx.astype(get_bits(idx))
 
 
@@ -281,7 +313,9 @@ def export_morph(m, path, epsilon, dtype):
 
     idx = morph_idx_epsilon(m, epsilon)
     if (path[-4:] == ".npz") or len(idx) * 5 <= len(m) * 4:
-        numpy.savez(path, idx=idx, delta=m[idx].astype(dtype=dtype, casting="same_kind"))
+        numpy.savez(
+            path, idx=idx, delta=m[idx].astype(dtype=dtype, casting="same_kind")
+        )
     else:
         save_npy()
 
@@ -340,26 +374,36 @@ class OpMorphExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     check_extension = None  # you can enter .npy or .npz in filename to force format or omit extension for auto detection
     filename_ext = ""
 
-    filter_glob: bpy.props.StringProperty(default="*.npy;*.npz", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.npy;*.npz", options={"HIDDEN"})
     mode: bpy.props.EnumProperty(
         name="Mode",
         description="What to export: active shape key or deformed result with all shape keys and modifiers",
         default="SK",
         items=[
             ("SK", "Active shapekey", "Export active shape key"),
-            ("BC", "BMesh cage", "Export BMesh cage that includes all shape keys mix and modifiers result"),
-        ]
+            (
+                "BC",
+                "BMesh cage",
+                "Export BMesh cage that includes all shape keys mix and modifiers result",
+            ),
+        ],
     )
     precision: prop_precision
     cutoff: prop_cutoff
 
     @classmethod
     def poll(cls, context):
-        return context.object and context.object.type == "MESH" and context.object.active_shape_key
+        return (
+            context.object
+            and context.object.type == "MESH"
+            and context.object.active_shape_key
+        )
 
     def execute(self, context):
         if self.mode == "SK":
-            exp = MorphExporter(context.object, self.cutoff, float_dtype(self.precision))
+            exp = MorphExporter(
+                context.object, self.cutoff, float_dtype(self.precision)
+            )
             exp.do_export(context.object.active_shape_key, self.filepath)
         elif self.mode == "BC":
             bm = bmesh.new()
@@ -367,7 +411,10 @@ class OpMorphExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
                 utils.bmesh_cage_object(bm, context)
                 export_morph(
                     [v.co for v in bm.verts] - utils.get_basis_numpy(context.object),
-                    self.filepath, self.cutoff, float_dtype(self.precision))
+                    self.filepath,
+                    self.cutoff,
+                    float_dtype(self.precision),
+                )
             finally:
                 bm.free()
         else:
@@ -402,7 +449,11 @@ class OpMorphsExport(DirExport):
     def execute(self, context):
         r = re.compile(self.regex)
         m = context.object.data
-        if not m.shape_keys or not m.shape_keys.key_blocks or not m.shape_keys.reference_key:
+        if (
+            not m.shape_keys
+            or not m.shape_keys.key_blocks
+            or not m.shape_keys.reference_key
+        ):
             self.report({"ERROR"}, "No shape keys!")
             return {"CANCELLED"}
         keys = {}
@@ -430,7 +481,7 @@ class OpMorphsExport(DirExport):
 class OpMorphListExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_idname = "cmedit.morphlist_export"
     bl_label = "Export morph list"
-    bl_description = 'Export morphs list to json file'
+    bl_description = "Export morphs list to json file"
     filename_ext = ".json"
 
     regex: prop_regex
@@ -439,7 +490,12 @@ class OpMorphListExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     @classmethod
     def poll(cls, context):
         obj = context.object
-        return obj and obj.type == "MESH" and obj.data.shape_keys and obj.data.shape_keys.key_blocks
+        return (
+            obj
+            and obj.type == "MESH"
+            and obj.data.shape_keys
+            and obj.data.shape_keys.key_blocks
+        )
 
     def execute(self, context):
         r = re.compile(self.regex)
@@ -467,10 +523,10 @@ class OpMorphListExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
 class OpMorphsImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
     bl_idname = "cmedit.morphs_import"
     bl_label = "Import morphs"
-    bl_description = 'Import L2/L3 morphs as shape keys'
+    bl_description = "Import L2/L3 morphs as shape keys"
 
-    filter_glob: bpy.props.StringProperty(default="*.npy;*.npz", options={'HIDDEN'})
-    directory: bpy.props.StringProperty(subtype='DIR_PATH')
+    filter_glob: bpy.props.StringProperty(default="*.npy;*.npz", options={"HIDDEN"})
+    directory: bpy.props.StringProperty(subtype="DIR_PATH")
     files: bpy.props.CollectionProperty(type=bpy.types.OperatorFileListElement)
     prefix: bpy.props.StringProperty(
         name="Prefix",
@@ -493,8 +549,16 @@ class OpMorphsImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
         basis = basis.reshape(-1, 3)
 
         for file in self.files:
-            sk = obj.shape_key_add(name=self.prefix + os.path.splitext(os.path.basename(file.name))[0], from_mix=False)
-            sk.data.foreach_set("co", morphs.load(os.path.join(self.directory, file.name)).apply(basis.copy()).reshape(-1))
+            sk = obj.shape_key_add(
+                name=self.prefix + os.path.splitext(os.path.basename(file.name))[0],
+                from_mix=False,
+            )
+            sk.data.foreach_set(
+                "co",
+                morphs.load(os.path.join(self.directory, file.name))
+                .apply(basis.copy())
+                .reshape(-1),
+            )
 
         return {"FINISHED"}
 
@@ -502,13 +566,17 @@ class OpMorphsImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
 # There seems to be bug in pylint with numpy's nonzero function
 # pylint: disable=no-member
 def sel_arr(items):
-    return numpy.array([x.select for x in items], dtype=bool).nonzero()[0].astype(dtype=numpy.uint16)
+    return (
+        numpy.array([x.select for x in items], dtype=bool)
+        .nonzero()[0]
+        .astype(dtype=numpy.uint16)
+    )
 
 
 class OpSubsetExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_idname = "cmedit.subset_export"
     bl_label = "Export subset"
-    bl_description = 'Export selected vertices and faces to npz file'
+    bl_description = "Export selected vertices and faces to npz file"
     filename_ext = ".npz"
 
     @classmethod
@@ -521,15 +589,17 @@ class OpSubsetExport(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
         if mesh.is_editmode:
             obj.update_from_editmode()
 
-        numpy.savez(self.filepath, verts=sel_arr(mesh.vertices), faces=sel_arr(mesh.polygons))
+        numpy.savez(
+            self.filepath, verts=sel_arr(mesh.vertices), faces=sel_arr(mesh.polygons)
+        )
         return {"FINISHED"}
 
 
 class CHARMORPH_PT_FileIO(bpy.types.Panel):
     bl_label = "File I/O"
     bl_parent_id = "VIEW3D_PT_CMEdit"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_category = "CharMorph"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 4
@@ -559,9 +629,18 @@ class CHARMORPH_PT_FileIO(bpy.types.Panel):
 
 
 classes = (
-    OpFaceExport, OpSubsetExport, OpBoneExport,
-    OpHairExport, OpAllHairExport, OpHairImport,
-    OpVgExport, OpVgImport,
-    OpExportL1, OpMorphExport, OpMorphsExport, OpMorphListExport, OpMorphsImport,
-    CHARMORPH_PT_FileIO
+    OpFaceExport,
+    OpSubsetExport,
+    OpBoneExport,
+    OpHairExport,
+    OpAllHairExport,
+    OpHairImport,
+    OpVgExport,
+    OpVgImport,
+    OpExportL1,
+    OpMorphExport,
+    OpMorphsExport,
+    OpMorphListExport,
+    OpMorphsImport,
+    CHARMORPH_PT_FileIO,
 )

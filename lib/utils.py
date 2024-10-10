@@ -18,21 +18,49 @@
 #
 # Copyright (C) 2021-2022 Michael Vigovsky
 
-import os, time, logging, numpy
-import bpy, mathutils  # pylint: disable=import-error
+import logging
+import os
+import time
+
+import bpy
+import mathutils  # pylint: disable=import-error
+import numpy
 
 logger = logging.getLogger(__name__)
 
-generative_modifiers = frozenset((
-    "ARRAY", "BEVEL", "BOOLEAN", "BUILD", "DECIMATE", "EDGE_SPLIT", "MASK", "MIRROR", "MULTIRES",
-    "REMESH", "SCREW", "SKIN", "SOLIDIFY", "SUBSURF", "WELD", "WIREFRAME"))
+generative_modifiers = frozenset(
+    (
+        "ARRAY",
+        "BEVEL",
+        "BOOLEAN",
+        "BUILD",
+        "DECIMATE",
+        "EDGE_SPLIT",
+        "MASK",
+        "MIRROR",
+        "MULTIRES",
+        "REMESH",
+        "SCREW",
+        "SKIN",
+        "SOLIDIFY",
+        "SUBSURF",
+        "WELD",
+        "WIREFRAME",
+    )
+)
 
 # YAML stuff
 
 try:
-    from yaml import load as yload, dump as ydump, CSafeLoader as SafeLoader, Dumper
+    from yaml import CSafeLoader as SafeLoader
+    from yaml import Dumper
+    from yaml import dump as ydump
+    from yaml import load as yload
 except ImportError:
-    from .yaml import load as yload, dump as ydump, SafeLoader, Dumper
+    from .yaml import Dumper, SafeLoader
+    from .yaml import dump as ydump
+    from .yaml import load as yload
+
     logger.debug("Using bundled yaml library!")
 
 
@@ -42,11 +70,14 @@ class MyDumper(Dumper):
 
 
 MyDumper.add_representer(
-    list, lambda dumper, value:
-        dumper.represent_sequence('tag:yaml.org,2002:seq', value, flow_style=True))
+    list,
+    lambda dumper, value: dumper.represent_sequence(
+        "tag:yaml.org,2002:seq", value, flow_style=True
+    ),
+)
 MyDumper.add_representer(
-    float, lambda dumper, value:
-        dumper.represent_float(round(value, 5)))
+    float, lambda dumper, value: dumper.represent_float(round(value, 5))
+)
 
 
 def load_yaml(data):
@@ -55,6 +86,7 @@ def load_yaml(data):
 
 def dump_yaml(data, f):
     return ydump(data, f, Dumper=MyDumper)
+
 
 class ObjTracker:
     def __init__(self, obj):
@@ -110,7 +142,7 @@ def parse_file(path, parse_func, default):
     if not os.path.isfile(path):
         return default
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return parse_func(f)
     except Exception as e:
         logger.error(e)
@@ -136,15 +168,19 @@ def reset_transforms(obj):
 
 
 def copy_transforms(target, source):
-    target.rotation_mode=source.rotation_mode
-    target.rotation_axis_angle=source.rotation_axis_angle
+    target.rotation_mode = source.rotation_mode
+    target.rotation_axis_angle = source.rotation_axis_angle
     for prefix in "", "delta_":
         for param in "location", "rotation_quaternion", "rotation_euler", "scale":
-            setattr(target, prefix+param, getattr(source, prefix+param))
+            setattr(target, prefix + param, getattr(source, prefix + param))
 
 
 def apply_transforms(obj, new_parent=None):
-    parent_matrix = new_parent.matrix_world.inverted_safe() if new_parent else mathutils.Matrix.Identity(4)
+    parent_matrix = (
+        new_parent.matrix_world.inverted_safe()
+        if new_parent
+        else mathutils.Matrix.Identity(4)
+    )
     obj.data.transform(parent_matrix @ obj.matrix_world, shape_keys=True)
     reset_transforms(obj)
 
@@ -166,7 +202,9 @@ def kdtree_from_verts_enum(verts, cnt):
 
 
 def kdtree_from_verts(verts):
-    return kdtree_from_verts_enum(((idx, vert.co) for idx, vert in enumerate(verts)), len(verts))
+    return kdtree_from_verts_enum(
+        ((idx, vert.co) for idx, vert in enumerate(verts)), len(verts)
+    )
 
 
 def kdtree_from_np(verts):
@@ -237,7 +275,7 @@ def disable_modifiers(obj, predicate=lambda m: m.type in generative_modifiers):
 
 def is_true(value):
     if isinstance(value, str):
-        return value.lower() in {'true', '1', 'y', 'yes'}
+        return value.lower() in {"true", "1", "y", "yes"}
     if isinstance(value, bool):
         return value
     if isinstance(value, (int, float)):
@@ -315,9 +353,11 @@ def get_vg_data(char, new, accumulate, verts=None):
         verts = char.data.vertices
 
     if isinstance(verts, numpy.ndarray):
+
         def get_co(i):
             return mathutils.Vector(verts[i])
     else:
+
         def get_co(i):
             return verts[i].co
 
@@ -339,6 +379,7 @@ def get_vg_avg(char, verts=None):
     def accumulate(data_item, _, co, gw):
         data_item[0] += gw.weight
         data_item[1] += co * gw.weight
+
     return get_vg_data(char, lambda: [0, mathutils.Vector()], accumulate, verts)
 
 
@@ -371,15 +412,15 @@ def np_names(file):
         return ()
     if isinstance(file, str):
         file = numpy.load(file)
-    return [n.decode("utf-8") for n in bytes(file["names"]).split(b'\0')]
+    return [n.decode("utf-8") for n in bytes(file["names"]).split(b"\0")]
 
 
 def vg_read_npz(z):
     idx = z["idx"]
     weights = z["weights"]
     i = 0
-    for name, cnt in zip(np_names(z), z["cnt"]):
-        i2 = i + cnt
+    for name, cnt in zip(np_names(z), z["cnt"], strict=False):
+        i2 = i + int(cnt)
         yield name, idx[i:i2], weights[i:i2]
         i = i2
 
@@ -404,8 +445,8 @@ def import_vg(obj, file, overwrite):
             else:
                 continue
         vg = obj.vertex_groups.new(name=name)
-        for i, weight in zip(idx, weights):
-            vg.add([int(i)], weight, 'REPLACE')
+        for i, weight in zip(idx, weights, strict=False):
+            vg.add([int(i)], weight, "REPLACE")
 
 
 def bone_get_collections(bone):
@@ -427,6 +468,13 @@ def bone_set_collections(bone, val):
 # Different Blender versions have different parameter count for bmesh.from_object()
 def bmesh_cage_object(bm, context):
     try:
-        bm.from_object(context.object, context.evaluated_depsgraph_get(), True, False, False)
+        bm.from_object(
+            context.object, context.evaluated_depsgraph_get(), True, False, False
+        )
     except TypeError:
-        bm.from_object(context.object, context.evaluated_depsgraph_get(), cage=True, face_normals=False)
+        bm.from_object(
+            context.object,
+            context.evaluated_depsgraph_get(),
+            cage=True,
+            face_normals=False,
+        )
