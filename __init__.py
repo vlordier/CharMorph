@@ -19,10 +19,25 @@
 # Copyright (C) 2020 Michael Vigovsky
 
 import logging
+
 import bpy  # pylint: disable=import-error
 
-from . import addon_updater_ops
-from . import common, library, assets, morphing, randomize, file_io, hair, finalize, rig, rigify, pose, prefs, cmedit
+from . import (
+    addon_updater_ops,
+    assets,
+    cmedit,
+    common,
+    file_io,
+    finalize,
+    hair,
+    library,
+    morphing,
+    pose,
+    prefs,
+    randomize,
+    rig,
+    rigify,
+)
 from .lib import charlib
 
 logger = logging.getLogger(__name__)
@@ -31,12 +46,12 @@ bl_info = {
     "name": "CharMorph",
     "author": "Michael Vigovsky",
     "version": (0, 3, 5),
-    "blender": (3, 3, 0),
+    "blender": (4, 1, 0),
     "location": "View3D > Tools > CharMorph",
     "description": "Character creation and morphing, cloth fitting and rigging tools",
-    'wiki_url': "",
-    'tracker_url': 'https://github.com/Upliner/CharMorph/issues',
-    "category": "Characters"
+    "wiki_url": "",
+    "tracker_url": "https://github.com/Upliner/CharMorph/issues",
+    "category": "Characters",
 }
 VERSION_ANNEX = ""
 
@@ -45,9 +60,15 @@ owner = object()
 
 class VIEW3D_PT_CharMorph(bpy.types.Panel):
     bl_idname = "VIEW3D_PT_CharMorph"
-    bl_label = "".join(("CharMorph ", ".".join(str(item) for item in bl_info["version"]), VERSION_ANNEX))
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_label = "".join(
+        (
+            "CharMorph ",
+            ".".join(str(item) for item in bl_info["version"]),
+            VERSION_ANNEX,
+        )
+    )
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_category = "CharMorph"
     bl_order = 1
 
@@ -71,7 +92,8 @@ def subscribe_select_obj():
         key=(bpy.types.LayerObjects, "active"),
         args=(),
         options={"PERSISTENT"},
-        notify=on_select)
+        notify=on_select,
+    )
 
 
 @bpy.app.handlers.persistent
@@ -90,7 +112,18 @@ classes: list[type] = [None, prefs.CharMorphPrefs, VIEW3D_PT_CharMorph]
 
 uiprops = [bpy.types.PropertyGroup]
 
-for module in library, morphing, randomize, file_io, assets, hair, rig, rigify, finalize, pose:
+for module in (
+    library,
+    morphing,
+    randomize,
+    file_io,
+    assets,
+    hair,
+    rig,
+    rigify,
+    finalize,
+    pose,
+):
     classes.extend(module.classes)
     if hasattr(module, "UIProps"):
         uiprops.append(module.UIProps)
@@ -110,7 +143,9 @@ def register():
     charlib.library.load()
     class_register()
     common.register()
-    bpy.types.WindowManager.charmorph_ui = bpy.props.PointerProperty(type=CharMorphUIProps, options={"SKIP_SAVE"})
+    bpy.types.WindowManager.charmorph_ui = bpy.props.PointerProperty(
+        type=CharMorphUIProps, options={"SKIP_SAVE"}
+    )
     subscribe_select_obj()
 
     bpy.app.handlers.load_post.append(load_handler)
