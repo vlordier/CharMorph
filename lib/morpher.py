@@ -18,15 +18,28 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
-import re, typing, logging
+import logging
+import re
+import typing
 
-import bpy, mathutils  # pylint: disable=import-error
+import bpy
+import mathutils  # pylint: disable=import-error
 
-from . import charlib, morpher_cores, materials, fitting, fit_calc, sliding_joints, rigging, utils
+from . import (
+    charlib,
+    fit_calc,
+    fitting,
+    materials,
+    morpher_cores,
+    rigging,
+    sliding_joints,
+    utils,
+)
 
 logger = logging.getLogger(__name__)
 
 sep_re = re.compile(r"[ _-]")
+
 
 def prefixed_prop(prefix, prop):
     return (prefix + prop.keywords["name"], prop)
@@ -35,11 +48,13 @@ def prefixed_prop(prefix, prop):
 def morph_category_name(name):
     m = sep_re.search(name)
     if m:
-        return name[:m.start()]
+        return name[: m.start()]
     return name
 
 
-def match_armature(main: charlib.Armature, match: dict[str, charlib.Armature]) -> charlib.Armature:
+def match_armature(
+    main: charlib.Armature, match: dict[str, charlib.Armature]
+) -> charlib.Armature:
     for k, values in match.items():
         if not isinstance(values, list):
             values = (values,)
@@ -49,8 +64,12 @@ def match_armature(main: charlib.Armature, match: dict[str, charlib.Armature]) -
     return True
 
 
-def matching_armatures(main: charlib.Armature, candidates: list[charlib.Armature]) -> typing.Iterable[charlib.Armature]:
-    return (c for c in candidates if any(match_armature(main, match) for match in c.match))
+def matching_armatures(
+    main: charlib.Armature, candidates: list[charlib.Armature]
+) -> typing.Iterable[charlib.Armature]:
+    return (
+        c for c in candidates if any(match_armature(main, match) for match in c.match)
+    )
 
 
 # Delete morphs property group
@@ -59,9 +78,9 @@ def del_charmorphs_L2():
         return
     cm = bpy.types.WindowManager.charmorphs
     if isinstance(cm, tuple):
-        propGroup = cm[1]['type']
+        propGroup = cm[1]["type"]
     else:
-        propGroup = cm.keywords['type']
+        propGroup = cm.keywords["type"]
     del bpy.types.WindowManager.charmorphs
     bpy.utils.unregister_class(propGroup)
 
@@ -95,12 +114,16 @@ class Morpher:
         self.rig_handler = self._get_rig_handler()
         self.is_slow = bool(self.rig_handler) and self.rig_handler.slow
         if self.rig and (not self.rig_handler or not self.rig_handler.is_morphable()):
-            core.error = "Character is rigged.\nMorphing is not supported\n for this rig type"
+            core.error = (
+                "Character is rigged.\nMorphing is not supported\n for this rig type"
+            )
 
         self.materials = materials.Materials(core.obj)
         if core.obj:
             self.fitter = fitting.Fitter(self)
-        self.sj_calc = sliding_joints.SJCalc(core.char, self.rig, self.get_co if core.check_vertex_count() else None)
+        self.sj_calc = sliding_joints.SJCalc(
+            core.char, self.rig, self.get_co if core.check_vertex_count() else None
+        )
 
     def __bool__(self):
         return self.core.obj is not None
@@ -113,7 +136,9 @@ class Morpher:
 
     def update_L1_idx(self):
         try:
-            self.L1_idx = next((i for i, item in enumerate(self.L1_list) if item[0] == self.core.L1))
+            self.L1_idx = next(
+                (i for i, item in enumerate(self.L1_list) if item[0] == self.core.L1)
+            )
         except StopIteration:
             pass
 
@@ -211,11 +236,13 @@ class Morpher:
 
         return bpy.props.FloatProperty(
             name=name,
-            min=-1.0, max=1.0,
+            min=-1.0,
+            max=1.0,
             precision=3,
             get=lambda _: self.meta_get(name),
             set=setter,
-            update=update)
+            update=update,
+        )
 
     def prop_set(self, name, value):
         if not self.check_obj():
@@ -234,11 +261,12 @@ class Morpher:
 
         return bpy.props.FloatProperty(
             name=morph.name,
-            soft_min=morph.min, soft_max=morph.max,
+            soft_min=morph.min,
+            soft_max=morph.max,
             precision=3,
             get=lambda _: self.core.prop_get(morph.name),
             set=setter,
-            update=lambda _ui, _ctx: self.push_undo(morph.name, saved_value)
+            update=lambda _ui, _ctx: self.push_undo(morph.name, saved_value),
         )
 
     def get_presets(self):
@@ -250,14 +278,19 @@ class Morpher:
 
     def update_presets(self):
         self.presets = self.get_presets()
-        self.presets_list = Morpher.presets_list + [(name, name, "") for name in sorted(self.presets.keys())]
+        self.presets_list = Morpher.presets_list + [
+            (name, name, "") for name in sorted(self.presets.keys())
+        ]
 
     def update_morph_categories(self):
         if not self.core.char.no_morph_categories:
-            self.categories = sorted(set(
-                morph_category_name(morph.name)
-                for morph in self.core.morphs_l2 if morph.name
-            ))
+            self.categories = sorted(
+                {
+                    morph_category_name(morph.name)
+                    for morph in self.core.morphs_l2
+                    if morph.name
+                }
+            )
 
     # Create a property group with all L2 morphs
     def create_charmorphs_L2(self):
@@ -267,16 +300,28 @@ class Morpher:
 
         props = {}
 
-        props.update(prefixed_prop("prop_", self.morph_prop(morph)) for morph in self.core.morphs_l2 if morph.name)
-        props.update(prefixed_prop("meta_", self.meta_prop(k, v)) for k, v in self.core.char.morphs_meta.items())
+        props.update(
+            prefixed_prop("prop_", self.morph_prop(morph))
+            for morph in self.core.morphs_l2
+            if morph.name
+        )
+        props.update(
+            prefixed_prop("meta_", self.meta_prop(k, v))
+            for k, v in self.core.char.morphs_meta.items()
+        )
         props.update(prefixed_prop("sj_", prop) for prop in self.sj_calc.props())
         if not props:
             return
 
-        propGroup = type("CharMorpher_Dyn_PropGroup", (bpy.types.PropertyGroup,), {"__annotations__": props})
+        propGroup = type(
+            "CharMorpher_Dyn_PropGroup",
+            (bpy.types.PropertyGroup,),
+            {"__annotations__": props},
+        )
         bpy.utils.register_class(propGroup)
         bpy.types.WindowManager.charmorphs = bpy.props.PointerProperty(
-            type=propGroup, options={"SKIP_SAVE"})
+            type=propGroup, options={"SKIP_SAVE"}
+        )
 
     def set_clamp(self, clamp):
         self.core.clamp = clamp
@@ -302,9 +347,14 @@ class Morpher:
     def add_rig(self, conf: charlib.Armature):
         cls = rigging.handlers.get(conf.type)
         if not cls:
-            raise rigging.RigException(rigging.rig_errors.get(
-                conf.type, f"Rig type {conf.type} is not supported"))
-        self.rig = utils.import_obj(self.core.char.path(conf.file), conf.obj_name, "ARMATURE")
+            raise rigging.RigException(
+                rigging.rig_errors.get(
+                    conf.type, f"Rig type {conf.type} is not supported"
+                )
+            )
+        self.rig = utils.import_obj(
+            self.core.char.path(conf.file), conf.obj_name, "ARMATURE"
+        )
         if not self.rig:
             raise rigging.RigException("Rig import failed")
 
@@ -348,27 +398,36 @@ class Morpher:
                 v = verts_alt
             else:
                 v = verts
-            rigger.joints_from_file(joints,
-                utils.get_morphed_numpy(self.core.obj) if manual_sculpt else v)
+            rigger.joints_from_file(
+                joints, utils.get_morphed_numpy(self.core.obj) if manual_sculpt else v
+            )
 
         if manual_joints or not conf.joints:
             rigger.joints_from_char(self.core.obj, verts_alt)
         else:
             add_char_joints(conf.joints)
 
-        self.rig_handler.tweaks = rigging.unpack_tweaks(conf.parent.dirpath, conf.tweaks)
+        self.rig_handler.tweaks = rigging.unpack_tweaks(
+            conf.parent.dirpath, conf.tweaks
+        )
         rigger.set_opts(conf.bones)
         for afd in self.fitter.get_assets():
             for a in matching_armatures(conf, afd.conf.armature or ()):
                 rigger.set_opts(a.bones)
-                rigging.unpack_tweaks(a.parent.dirpath, a.tweaks, self.rig_handler.tweaks)
+                rigging.unpack_tweaks(
+                    a.parent.dirpath, a.tweaks, self.rig_handler.tweaks
+                )
                 for j in a.asset_joints:
                     if j.verts == "char":
                         add_char_joints(j.file)
                     elif j.verts == "asset":
                         rigger.joints_from_file(j.file, afd.geom.verts)
                     else:
-                        logger.error('Unknown verts source "%s" for asset %s', j["verts"], afd.obj.name)
+                        logger.error(
+                            'Unknown verts source "%s" for asset %s',
+                            j["verts"],
+                            afd.obj.name,
+                        )
 
         run_func(rigger)
         self.rig_handler.after_update()
@@ -408,7 +467,9 @@ class MetaProp:
         if self.value == self.prev_value:
             return False
         self.morpher.push_undo(self.name, self.value)
-        mvals = {(k, self.morpher.meta_get(k)) for k in self.morpher.core.char.morphs_meta}
+        mvals = {
+            (k, self.morpher.meta_get(k)) for k in self.morpher.core.char.morphs_meta
+        }
 
         for prop, coeffs in self.data.get("morphs", {}).items():
             if not relative_meta:
@@ -434,9 +495,13 @@ class MetaProp:
             for pname, coeffs in mtl_items:
                 prop = self.morpher.materials.get_node_output(pname)
                 if prop:
-                    prop.default_value += _calc_meta_val(coeffs, self.value) - _calc_meta_val(coeffs, self.prev_value)
+                    prop.default_value += _calc_meta_val(
+                        coeffs, self.value
+                    ) - _calc_meta_val(coeffs, self.prev_value)
         elif meta_materials == "A":
-            self.morpher.materials.apply((name, _calc_meta_val(coeffs, self.value)) for name, coeffs in mtl_items)
+            self.morpher.materials.apply(
+                (name, _calc_meta_val(coeffs, self.value)) for name, coeffs in mtl_items
+            )
 
         return True
 

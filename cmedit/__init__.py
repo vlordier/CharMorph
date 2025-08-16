@@ -23,7 +23,7 @@ import logging
 import bpy  # pylint: disable=import-error
 
 from ..lib import utils
-from . import assets, file_io, rigging, vg_calc, symmetry
+from . import assets, file_io, rigging, symmetry, vg_calc
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +31,8 @@ logger = logging.getLogger(__name__)
 class VIEW3D_PT_CMEdit(bpy.types.Panel):
     bl_idname = "VIEW3D_PT_CMEdit"
     bl_label = "CharMorph Editor"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_category = "CharMorph"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 2
@@ -60,7 +60,9 @@ register_classes, unregister_classes = bpy.utils.register_classes_factory(classe
 
 def register():
     register_classes()
-    bpy.types.WindowManager.cmedit_ui = bpy.props.PointerProperty(type=CMEditUIProps, options={"SKIP_SAVE"})
+    bpy.types.WindowManager.cmedit_ui = bpy.props.PointerProperty(
+        type=CMEditUIProps, options={"SKIP_SAVE"}
+    )
 
 
 def unregister():

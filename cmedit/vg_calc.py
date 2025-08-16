@@ -19,7 +19,9 @@
 # Copyright (C) 2021 Michael Vigovsky
 
 import math
-import bpy, mathutils  # pylint: disable=import-error
+
+import bpy  # pylint: disable=import-error
+import mathutils
 
 from ..lib import utils
 
@@ -29,7 +31,9 @@ def closest_point_on_face(face, co):
         return mathutils.geometry.closest_point_on_tri(co, face[0], face[1], face[2])
     results = []
     for _ in range(len(face)):
-        results.append(mathutils.geometry.closest_point_on_tri(co, face[0], face[1], face[2]))
+        results.append(
+            mathutils.geometry.closest_point_on_tri(co, face[0], face[1], face[2])
+        )
         face = face[1:] + face[:1]
     results.sort(key=lambda elem: (elem - co).length)
     return (results[0] + results[1]) / 2
@@ -96,9 +100,9 @@ def vg_mixmany(groups):
     groups = [
         (group, gweight / gsum)
         for group, gweight, gsum in (
-            (group, gweight, sum(group.values()))
-            for group, gweight in groups
-        ) if gsum >= 1e-30
+            (group, gweight, sum(group.values())) for group, gweight in groups
+        )
+        if gsum >= 1e-30
     ]
     if len(groups) == 0:
         return "No groups were found by the calculation method"
@@ -126,7 +130,13 @@ def overwrite_vg(vertex_groups, name):
 def calc_lst(co, lst):
     if lst is None or len(lst) == 0:
         return "No vertices were found by the calc method"
-    return dict(zip([tup[1] for tup in lst], barycentric_weight_calc([tup[0] for tup in lst], co)))
+    return dict(
+        zip(
+            [tup[1] for tup in lst],
+            barycentric_weight_calc([tup[0] for tup in lst], co),
+            strict=False,
+        )
+    )
 
 
 def calc_group_weights(groups, co):
@@ -137,7 +147,7 @@ def calc_group_weights(groups, co):
         if co2 is not None:
             groups2.append(vg_full_to_dict(g))
             coords.append(co2)
-    return list(zip(groups2, barycentric_weight_calc(coords, co)))
+    return list(zip(groups2, barycentric_weight_calc(coords, co), strict=False))
 
 
 class VGCalculator:
@@ -155,7 +165,9 @@ class VGCalculator:
 
         self.calc_lambdas = {
             "NP": lambda co: calc_lst(co, self.kd_verts.find_n(co, self.ui.vg_n)),
-            "NR": lambda co: calc_lst(co, self.kd_verts.find_range(co, self.ui.vg_radius)),
+            "NR": lambda co: calc_lst(
+                co, self.kd_verts.find_range(co, self.ui.vg_radius)
+            ),
             "NC": lambda co: self._calc_nc_nw(co, False),
             "NW": lambda co: self._calc_nc_nw(co, True),
             "RB": lambda co: self._calc_rays(co, self._rays_bone),
@@ -170,8 +182,10 @@ class VGCalculator:
     @utils.lazyproperty
     def vg_full(self):
         return utils.get_vg_data(
-            self.char, lambda: [],
-            lambda data_item, v, co, gw: data_item.append((co, v.index, gw.weight)))
+            self.char,
+            lambda: [],
+            lambda data_item, v, co, gw: data_item.append((co, v.index, gw.weight)),
+        )
 
     @utils.lazyproperty
     def vg_avg(self):
@@ -185,7 +199,8 @@ class VGCalculator:
     def bvh(self):
         return mathutils.bvhtree.BVHTree.FromPolygons(
             [v.co for v in self.char.data.vertices],
-            [f.vertices for f in self.char.data.polygons])
+            [f.vertices for f in self.char.data.polygons],
+        )
 
     @utils.lazyproperty
     def emap(self):
@@ -237,20 +252,41 @@ class VGCalculator:
         front_face[2], front_face[3] = front_face[3], front_face[2]
         back_face[2], back_face[3] = back_face[3], back_face[2]
 
-        weights_front = barycentric_weight_calc(front_face, closest_point_on_face(front_face, co))
-        weights_back = barycentric_weight_calc(back_face, closest_point_on_face(back_face, co))
+        weights_front = barycentric_weight_calc(
+            front_face, closest_point_on_face(front_face, co)
+        )
+        weights_back = barycentric_weight_calc(
+            back_face, closest_point_on_face(back_face, co)
+        )
 
-        avg_front = sum((co * weight for co, weight in zip(front_face, weights_front)), mathutils.Vector())
-        avg_back = sum((co * weight for co, weight in zip(back_face, weights_back)), mathutils.Vector())
+        avg_front = sum(
+            (
+                co * weight
+                for co, weight in zip(front_face, weights_front, strict=False)
+            ),
+            mathutils.Vector(),
+        )
+        avg_back = sum(
+            (co * weight for co, weight in zip(back_face, weights_back, strict=False)),
+            mathutils.Vector(),
+        )
         axis = avg_back - avg_front
         offs = min(max((co - avg_front).dot(axis) / axis.dot(axis), 0), 1)
 
         weights_front[2], weights_front[3] = weights_front[3], weights_front[2]
         weights_back[2], weights_back[3] = weights_back[3], weights_back[2]
 
-        weights = [w * (1 - offs) for w in weights_front] + [w * offs for w in weights_back]
+        weights = [w * (1 - offs) for w in weights_front] + [
+            w * offs for w in weights_back
+        ]
 
-        return {item[1]: weight for item, weight in zip(lst, weights)}
+        return dict(
+            zip(
+                [tup[1] for tup in lst],
+                barycentric_weight_calc([tup[0] for tup in lst], co),
+                strict=False,
+            )
+        )
 
     def calc_cu(self, co):
         lst = self.vg_full.get(self.cur_name)
@@ -296,7 +332,10 @@ class VGCalculator:
     def calc_face(self, co, idx):
         if idx is None:
             return "Face not found"
-        verts = [(self.char.data.vertices[i].co, i) for i in self.char.data.polygons[idx].vertices]
+        verts = [
+            (self.char.data.vertices[i].co, i)
+            for i in self.char.data.polygons[idx].vertices
+        ]
         if self.ui.vg_snap > 1e-30:
             for co2, idx1 in verts:
                 if (co2 - co).length < self.ui.vg_snap:
@@ -329,7 +368,7 @@ class VGCalculator:
                     lns.append((verts[i][1], verts[j][1], d, p))
 
         lns.sort(key=lambda tup: tup[2])
-        lns = lns[:self.ui.vg_xl_n]
+        lns = lns[: self.ui.vg_xl_n]
         if len(lns) == 0:
             return "No cross lines found"
 
@@ -365,7 +404,12 @@ class VGCalculator:
     def _rays_bone(self, cast, _):
         def cast_perp(axis, y):
             for i in range(self.ui.vg_rays):
-                cast(mathutils.Quaternion(y, math.pi * i / self.ui.vg_rays + self.ui.vg_roll) @ axis)
+                cast(
+                    mathutils.Quaternion(
+                        y, math.pi * i / self.ui.vg_rays + self.ui.vg_roll
+                    )
+                    @ axis
+                )
 
         def cast_axes(x, y, z):
             if self.ui.vg_y:
@@ -381,8 +425,10 @@ class VGCalculator:
         children = self.cur_bone.children
         child = children[0] if len(children) == 1 else None
 
-        if ((self.cur_attr == "head" and (self.cur_bone.parent is None or self.ui.vg_bone == "C"))
-                or (self.cur_attr == "tail" and (child is None or self.ui.vg_bone == "P"))):
+        if (
+            self.cur_attr == "head"
+            and (self.cur_bone.parent is None or self.ui.vg_bone == "C")
+        ) or (self.cur_attr == "tail" and (child is None or self.ui.vg_bone == "P")):
             cast_bone(self.cur_bone)
         elif self.ui.vg_bone == "P":
             cast_bone(self.cur_bone.parent)
@@ -400,7 +446,7 @@ class VGCalculator:
                 cast_axes(
                     self.cur_bone.x_axis + bone2.x_axis,
                     self.cur_bone.y_axis + bone2.y_axis,
-                    self.cur_bone.z_axis + bone2.z_axis
+                    self.cur_bone.z_axis + bone2.z_axis,
                 )
 
     def _rays_global(self, cast, co):
@@ -420,7 +466,7 @@ class VGCalculator:
             return item
 
         for i, axis in enumerate("xyz"):
-            if getattr(self.ui,"vg_" + axis):
+            if getattr(self.ui, "vg_" + axis):
                 cast(getvec(mat[i]))
 
     def _calc_nc_nw(self, co, is_nw: bool):
@@ -440,7 +486,9 @@ class VGCalculator:
         if self.cur_attr == "head":
             groups = [get_head(bone.parent), vgroups.get(f"joint_{bone.name}_tail")]
         else:
-            groups = [get_head(bone)] + [vgroups.get(f"joint_{child.name}_tail") for child in bone.children]
+            groups = [get_head(bone)] + [
+                vgroups.get(f"joint_{child.name}_tail") for child in bone.children
+            ]
 
         groups = (g for g in groups if g is not None)
         if is_nw:
@@ -454,7 +502,9 @@ class VGCalculator:
     def calc_nj(self, co):
         cur_groups = []
         coords = []
-        for co2, idx, _ in sorted(self.kd_joints.find_n(co, self.ui.vg_n + 1), key=lambda tup: tup[2]):
+        for co2, idx, _ in sorted(
+            self.kd_joints.find_n(co, self.ui.vg_n + 1), key=lambda tup: tup[2]
+        ):
             name, group = self.kdj_groups[idx]
             if name == self.cur_name:
                 continue
@@ -462,7 +512,9 @@ class VGCalculator:
             coords.append(co2)
             if len(cur_groups) >= self.ui.vg_n:
                 break
-        return vg_mixmany(zip(cur_groups, barycentric_weight_calc(coords, co)))
+        return vg_mixmany(
+            zip(cur_groups, barycentric_weight_calc(coords, co), strict=False)
+        )
 
     def calc_nb(self, co):
         vgroups = self.vg_full
@@ -475,7 +527,11 @@ class VGCalculator:
             if p < 0 or p > 1:
                 continue
             dist = (co - co2).length
-            if dist < mindist and bone != self.cur_bone and dist < (bone.tail - bone.head).length / 2:
+            if (
+                dist < mindist
+                and bone != self.cur_bone
+                and dist < (bone.tail - bone.head).length / 2
+            ):
                 new_a = vgroups.get(f"joint_{bone.name}_head")
                 if new_a is None and bone.parent is not None:
                     new_a = vgroups.get(f"joint_{bone.parent.name}_tail")
@@ -541,9 +597,9 @@ class VGCalculator:
 
             for idx, weight in vg_data.items():
                 weight *= coeff
-                vg.add([idx], weight, 'REPLACE')
+                vg.add([idx], weight, "REPLACE")
                 if self.ui.vg_widgets:
-                    vgt.add([idx], weight, 'REPLACE')
+                    vgt.add([idx], weight, "REPLACE")
                 co2 += verts[idx].co * weight
                 wsum += weight
 
@@ -561,7 +617,9 @@ class VGCalculator:
                     del bone[k]
 
             if self.ui.vg_widgets:
-                bone["charmorph_offs_tail"] = get_offs(bone, "head") + offsets.get(name, mathutils.Vector())
+                bone["charmorph_offs_tail"] = get_offs(bone, "head") + offsets.get(
+                    name, mathutils.Vector()
+                )
 
         return True
 
@@ -591,17 +649,45 @@ class UIProps:
             ("NE", "Nearest edge", "Snap joint to nearest edge"),
             ("NR", "By distance", "Snap joint to vertices within specified distance"),
             ("", "Inner", ""),
-            ("RB", "Raycast bone axes", "Cast rays along bone axes and calculate VGs based on hit faces"),
+            (
+                "RB",
+                "Raycast bone axes",
+                "Cast rays along bone axes and calculate VGs based on hit faces",
+            ),
             ("RG", "Raycast global", "Cast rays along global axes or selected object"),
-            ("XL", "Cross lines", "Calculate based on lines crossing the desired point"),
-            ("BB", "Bounding box (exp)", "Recalculate vertex group based on smallest bounding box vertices (experimental)"),
+            (
+                "XL",
+                "Cross lines",
+                "Calculate based on lines crossing the desired point",
+            ),
+            (
+                "BB",
+                "Bounding box (exp)",
+                "Recalculate vertex group based on smallest bounding box vertices (experimental)",
+            ),
             ("", "Other", ""),
-            ("CU", "Current", "Use current vertex group members and recalc only weights"),
+            (
+                "CU",
+                "Current",
+                "Use current vertex group members and recalc only weights",
+            ),
             ("NJ", "n nearest joints", "Snap joint to other nearest joints"),
-            ("NB", "Nearest bone", "Snap joint to the middle of already calculated bone"),
-            ("NC", "Neighbors equal", "Mix neighbors vertex groups at equal proportion"),
-            ("NW", "Neighbors weighted", "Mix neighbors vertex groups based on distance to them"),
-        ]
+            (
+                "NB",
+                "Nearest bone",
+                "Snap joint to the middle of already calculated bone",
+            ),
+            (
+                "NC",
+                "Neighbors equal",
+                "Mix neighbors vertex groups at equal proportion",
+            ),
+            (
+                "NW",
+                "Neighbors weighted",
+                "Mix neighbors vertex groups based on distance to them",
+            ),
+        ],
     )
     vg_offs: bpy.props.EnumProperty(
         name="Offsets",
@@ -609,41 +695,54 @@ class UIProps:
         default="C",
         items=[
             ("C", "Clear", "Clear any offsets, use only vertex group positions"),
-            ("R", "Recalculate", "Recalculate offsets exactly point specified joint position"),
+            (
+                "R",
+                "Recalculate",
+                "Recalculate offsets exactly point specified joint position",
+            ),
             ("K", "Keep", "Keep current offsets"),
-            ("S", "Keep and subtract", "Keep current offset and subtract it when recalculating vertex group"),
-        ]
+            (
+                "S",
+                "Keep and subtract",
+                "Keep current offset and subtract it when recalculating vertex group",
+            ),
+        ],
     )
     vg_xl_vn: bpy.props.IntProperty(
         name="Search point count",
         description="Search vertex count for cross lines",
         default=32,
-        min=3, soft_max=256,
+        min=3,
+        soft_max=256,
     )
     vg_xl_n: bpy.props.IntProperty(
         name="Cross lines count",
         description="How many cross lines to search",
         default=4,
-        min=1, soft_max=16,
+        min=1,
+        soft_max=16,
     )
     vg_n: bpy.props.IntProperty(
         name="VG Point count",
         description="Vertex/Joint count for vertex group recalc",
         default=1,
-        min=1, soft_max=20,
+        min=1,
+        soft_max=20,
     )
     vg_radius: bpy.props.FloatProperty(
         name="Search radius",
         description="Search vertices within given radius",
         default=0.1,
-        min=0, soft_max=0.5,
+        min=0,
+        soft_max=0.5,
     )
     vg_snap: bpy.props.FloatProperty(
         name="Snap distance",
         description="Snap to vertex or edge instead of face within given distance. Also affects mininum possible offset",
         default=0.0001,
         precision=5,
-        min=0, soft_max=0.1,
+        min=0,
+        soft_max=0.1,
     )
     vg_bone: bpy.props.EnumProperty(
         name="Bone",
@@ -654,13 +753,14 @@ class UIProps:
             ("C", "Child", "Use child (lower) bone axes"),
             ("A", "Average", "Average axes of two bones"),
             ("M", "Mix", "Cast rays along both bones axes"),
-        ]
+        ],
     )
     vg_rays: bpy.props.IntProperty(
         name="Ray count",
         description="When more than 1, cast additional rays perpendicular to the bone. It's recommended to select only one of X,Z axes in this case",
         default=1,
-        min=1, soft_max=16,
+        min=1,
+        soft_max=16,
     )
     vg_roll: bpy.props.FloatProperty(
         name="Roll adjust",
@@ -672,15 +772,17 @@ class UIProps:
         name="Mix factor",
         description="Mix newly calculated vertex group with existing one. Use 1 to fully replace existing group and 0 to never replace existing group",
         default=1,
-        min=0, max=1,
-        subtype='FACTOR',
+        min=0,
+        max=1,
+        subtype="FACTOR",
     )
     vg_shift: bpy.props.FloatProperty(
         name="Shift factor",
         description="Shift joint location away from current vg location. Recommended value is 1/(Mix factor)-1.",
         default=0,
-        min=0, soft_max=1,
-        subtype='FACTOR',
+        min=0,
+        soft_max=1,
+        subtype="FACTOR",
     )
     vg_obj: bpy.props.PointerProperty(
         name="Object",
@@ -695,7 +797,7 @@ class UIProps:
             ("N", "No", "Don't use X mirror"),
             ("S", "By side", "Use one direction on one side and other on another"),
             ("G", "Gradual", "Gradually change X direction of rays"),
-        ]
+        ],
     )
 
     vg_x: bpy.props.BoolProperty(
@@ -718,8 +820,8 @@ class UIProps:
 class CMEDIT_PT_VGCalc(bpy.types.Panel):
     bl_label = "Joint VG Calculation"
     bl_parent_id = "CMEDIT_PT_Rigging"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_category = "CharMorph"
     bl_order = 1
 

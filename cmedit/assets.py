@@ -18,18 +18,20 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
+import bmesh
+import bpy  # pylint: disable=import-error
+import bpy_extras
 import numpy
 
-import bpy, bpy_extras, bmesh  # pylint: disable=import-error
-
+from ..lib import fit_calc, morpher_cores, utils
 from . import file_io
-from ..lib import morpher_cores, fit_calc, utils
+
 
 class CMEDIT_PT_Assets(bpy.types.Panel):
     bl_label = "Assets"
     bl_parent_id = "VIEW3D_PT_CMEdit"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_category = "CharMorph"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 3
@@ -50,7 +52,7 @@ def get_shape_keys(obj):
     sk = obj.data.shape_keys
     if not sk or not sk.key_blocks:
         return ()
-    return [("sk_" + sk.name, sk.name, '') for sk in sk.key_blocks]
+    return [("sk_" + sk.name, sk.name, "") for sk in sk.key_blocks]
 
 
 def get_shape_keys_with_morpher(ui, _):
@@ -73,7 +75,9 @@ def retarg_get_geom(obj, name):
         if name == "m_f":
             return fit_calc.geom_morpher_final(mcore)
     if name.startswith("sk_"):
-        return fit_calc.geom_shapekey(obj.data, obj.data.shape_keys.key_blocks[name[3:]])
+        return fit_calc.geom_shapekey(
+            obj.data, obj.data.shape_keys.key_blocks[name[3:]]
+        )
     raise ValueError("Invalid retarget geom name: " + name)
 
 
@@ -95,8 +99,11 @@ class OpRetarget(bpy.types.Operator):
         geom_src = retarg_get_geom(char, ui.retarg_sk_src)
         geom_dst = retarg_get_geom(char, ui.retarg_sk_dst)
         if len(geom_src.verts) != len(geom_dst.verts):
-            self.report({"ERROR"}, f"Vertex count mismatch: {len(geom_src.verts)} != {len(geom_dst.verts)}. "
-                                   "Can't retarget alt_topo morpher states with shape keys.")
+            self.report(
+                {"ERROR"},
+                f"Vertex count mismatch: {len(geom_src.verts)} != {len(geom_dst.verts)}. "
+                "Can't retarget alt_topo morpher states with shape keys.",
+            )
             return {"FINISHED"}
 
         if not ui.asset_obj.data.shape_keys:
@@ -116,8 +123,10 @@ class OpFinalToSk(bpy.types.Operator):
     bl_idname = "cmedit.final_to_sk"
     bl_label = "Final to shape key"
     bl_options = {"UNDO"}
-    bl_description = "Add shape key from final form (shape keys + modifiers)."\
+    bl_description = (
+        "Add shape key from final form (shape keys + modifiers)."
         "Can be useful because of problems with applying of corrective smooth modifier."
+    )
 
     @classmethod
     def poll(cls, context):
@@ -150,7 +159,7 @@ class OpExportFold(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
 
     precision: file_io.prop_precision
     cutoff: file_io.prop_cutoff
-    filter_glob: bpy.props.StringProperty(default="*.npz", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.npz", options={"HIDDEN"})
     sk_binding: bpy.props.EnumProperty(
         name="Binding shape key",
         description="Shape key for binding",
@@ -184,7 +193,9 @@ class OpExportFold(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
         faces = faces.astype(file_io.get_bits(faces.reshape(-1)), casting="same_kind")
 
         data = {
-            "verts": verts.astype(file_io.float_dtype(self.precision), casting="same_kind"),
+            "verts": verts.astype(
+                file_io.float_dtype(self.precision), casting="same_kind"
+            ),
             "faces": faces,
             "pos": binding[0],
             "idx": binding[1].astype(file_io.get_bits(binding[1]), casting="same_kind"),
@@ -195,7 +206,9 @@ class OpExportFold(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
             diff = get_sk_verts(ui, self.sk_weights) - verts
             idx = file_io.morph_idx_epsilon(diff, self.cutoff)
             data["wmorph_idx"] = idx
-            data["wmorph_delta"] = diff[idx].astype(file_io.float_dtype(self.precision), casting="same_kind")
+            data["wmorph_delta"] = diff[idx].astype(
+                file_io.float_dtype(self.precision), casting="same_kind"
+            )
 
         numpy.savez(self.filepath, **data)
         return {"FINISHED"}

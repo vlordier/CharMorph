@@ -18,24 +18,41 @@
 #
 # Copyright (C) 2021 Michael Vigovsky
 
-import bpy, mathutils  # pylint: disable=import-error
+import bpy
+import mathutils  # pylint: disable=import-error
 
 from ..lib import utils
 
 
 def is_deform(group_name):
-    return group_name.startswith("DEF-") or group_name.startswith("MCH-") or group_name.startswith("ORG-")
+    return (
+        group_name.startswith("DEF-")
+        or group_name.startswith("MCH-")
+        or group_name.startswith("ORG-")
+    )
 
 
 def swap_l_r(name):
-    new_name = name.replace(".L", ".R").replace("_L_", "_R_").replace(".l", ".r").replace("_l_", "_r_")
+    new_name = (
+        name.replace(".L", ".R")
+        .replace("_L_", "_R_")
+        .replace(".l", ".r")
+        .replace("_l_", "_r_")
+    )
     if new_name != name:
         return new_name
-    return name.replace(".R", ".L").replace("_R_", "_L_").replace(".r", ".l").replace("_r_", "_l_")
+    return (
+        name.replace(".R", ".L")
+        .replace("_R_", "_L_")
+        .replace(".r", ".l")
+        .replace("_r_", "_l_")
+    )
 
 
 def counterpart_vertex(verts, kd, v):
-    counterparts = kd.find_range(mathutils.Vector((-v.co[0], v.co[1], v.co[2])), 0.00001)
+    counterparts = kd.find_range(
+        mathutils.Vector((-v.co[0], v.co[1], v.co[2])), 0.00001
+    )
     if len(counterparts) == 0:
         print(v.index, v.co, "no counterpart")
         return None
@@ -61,6 +78,7 @@ class OpCheckSymmetry(bpy.types.Operator):
 
         def groups_to_list(group):
             return [(obj.vertex_groups[g.group].name, g.weight) for g in group]
+
         for v in mesh.vertices:
             if v.co[0] == 0 or v.co[0] == -0:
                 continue
@@ -68,9 +86,18 @@ class OpCheckSymmetry(bpy.types.Operator):
             if v2 is None:
                 continue
             if len(v.groups) != len(v2.groups):
-                print(v.index, v.co, "vg mismatch:", groups_to_list(v.groups), groups_to_list(v2.groups))
+                print(
+                    v.index,
+                    v.co,
+                    "vg mismatch:",
+                    groups_to_list(v.groups),
+                    groups_to_list(v2.groups),
+                )
 
-            gdict = {obj.vertex_groups[g.group].name: (obj.vertex_groups[g.group], g.weight) for g in v2.groups}
+            gdict = {
+                obj.vertex_groups[g.group].name: (obj.vertex_groups[g.group], g.weight)
+                for g in v2.groups
+            }
 
             wgt = 0
 
@@ -84,7 +111,14 @@ class OpCheckSymmetry(bpy.types.Operator):
                     print(v.index, v.co, g1.name, g.weight, "vg counterpart not found")
                     continue
                 if abs(g.weight - g2_weight) >= 0.01:
-                    print(v.index, v.co, g1.name, "vg weight mismatch:", g.weight, g2_weight)
+                    print(
+                        v.index,
+                        v.co,
+                        g1.name,
+                        "vg weight mismatch:",
+                        g.weight,
+                        g2_weight,
+                    )
                     continue
 
             if abs(wgt - 1) >= 0.0001:
@@ -107,7 +141,11 @@ class OpSymmetrizeVG(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.object and context.object.type == "MESH" and context.object.vertex_groups.active
+        return (
+            context.object
+            and context.object.type == "MESH"
+            and context.object.vertex_groups.active
+        )
 
     def execute(self, context):  # pylint: disable=no-self-use
         obj = context.object
@@ -160,6 +198,7 @@ class OpSymmetrizeWeights(bpy.types.Operator):
                     return
                 for ge in groups:
                     ge.weight /= wgt
+
             if v.co[0] == 0 or v.co[0] == -0:
                 normalize(v)
                 continue
@@ -182,7 +221,9 @@ class OpSymmetrizeWeights(bpy.types.Operator):
                         wgt2 += g2e.weight
                 elif not vg.lock_weight:
                     if not is_deform(vg.name):
-                        print("removing non-deform vg", v.index, v2.index, v.co, vg.name)
+                        print(
+                            "removing non-deform vg", v.index, v2.index, v.co, vg.name
+                        )
                     vg.remove([v.index])
 
             if wgt2 < 0.0001:
@@ -204,7 +245,7 @@ class OpSymmetrizeWeights(bpy.types.Operator):
                     g2w /= wgt2
                 if g2w > 1:
                     print(v.index, v2.index, g2name, g2e.group, g2e.weight, g2w, wgt2)
-                    self.report({'ERROR'}, "Bad g2 weight!")
+                    self.report({"ERROR"}, "Bad g2 weight!")
                     return {"FINISHED"}
 
                 if abs(g1e.weight - g2w) >= 0.00001:
@@ -227,7 +268,11 @@ class OpSymmetrizeJoints(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.object and context.object.type == "MESH" and context.mode == "OBJECT"
+        return (
+            context.object
+            and context.object.type == "MESH"
+            and context.mode == "OBJECT"
+        )
 
     def execute(self, context):  # pylint: disable=no-self-use
         obj = context.object
@@ -293,7 +338,10 @@ class OpSymmetrizeOffsets(bpy.types.Operator):
                 continue
             bone2 = bones[cname]
             for attr in "head", "tail":
-                if "charmorph_offs_" + attr in bone and "charmorph_offs_" + attr in bone2:
+                if (
+                    "charmorph_offs_" + attr in bone
+                    and "charmorph_offs_" + attr in bone2
+                ):
                     v1 = mathutils.Vector(bone["charmorph_offs_" + attr])
                     v2 = mathutils.Vector(bone2["charmorph_offs_" + attr])
                     v2[0] = -v2[0]
@@ -316,8 +364,8 @@ class OpSymmetrizeOffsets(bpy.types.Operator):
 class CMEDIT_PT_Symmetry(bpy.types.Panel):
     bl_label = "Symmetry"
     bl_parent_id = "VIEW3D_PT_CMEdit"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_category = "CharMorph"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 2
@@ -331,4 +379,11 @@ class CMEDIT_PT_Symmetry(bpy.types.Panel):
         l.operator("cmedit.symmetrize_offsets")
 
 
-classes = OpCheckSymmetry, OpSymmetrizeVG, OpSymmetrizeWeights, OpSymmetrizeJoints, OpSymmetrizeOffsets, CMEDIT_PT_Symmetry
+classes = (
+    OpCheckSymmetry,
+    OpSymmetrizeVG,
+    OpSymmetrizeWeights,
+    OpSymmetrizeJoints,
+    OpSymmetrizeOffsets,
+    CMEDIT_PT_Symmetry,
+)

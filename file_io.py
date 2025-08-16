@@ -19,10 +19,12 @@
 # Copyright (C) 2020 Michael Vigovsky
 
 import json
-import bpy, bpy_extras  # pylint: disable=import-error
 
-from .lib import morphs, utils
+import bpy  # pylint: disable=import-error
+import bpy_extras
+
 from .common import manager as mm
+from .lib import morphs, utils
 
 
 class UIProps:
@@ -30,17 +32,15 @@ class UIProps:
         name="Format",
         description="Export format",
         default="yaml",
-        items=[
-            ("yaml", "CharMorph (yaml)", ""),
-            ("json", "MB-Lab (json)", "")
-        ])
+        items=[("yaml", "CharMorph (yaml)", ""), ("json", "MB-Lab (json)", "")],
+    )
 
 
 class CHARMORPH_PT_ImportExport(bpy.types.Panel):
     bl_label = "Import/Export"
     bl_parent_id = "VIEW3D_PT_CharMorph"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 5
 
@@ -74,9 +74,13 @@ def morphs_to_data():
 
     return {
         "type": typ,
-        "morphs": {morph.name: m.core.prop_get(morph.name) for morph in m.core.morphs_l2 if morph.name},
+        "morphs": {
+            morph.name: m.core.prop_get(morph.name)
+            for morph in m.core.morphs_l2
+            if morph.name
+        },
         "meta": {k: m.meta_get(k) for k in m.core.char.morphs_meta},
-        "materials": m.materials.as_dict()
+        "materials": m.materials.as_dict(),
     }
 
 
@@ -86,7 +90,7 @@ class OpExportJson(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_description = "Export current morphs to MB-Lab compatible json file"
     filename_ext = ".json"
 
-    filter_glob: bpy.props.StringProperty(default="*.json", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.json", options={"HIDDEN"})
 
     @classmethod
     def poll(cls, _):
@@ -94,7 +98,9 @@ class OpExportJson(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
 
     def execute(self, _):
         with open(self.filepath, "w", encoding="utf-8") as f:
-            json.dump(morphs.charmorph_to_mblab(morphs_to_data()), f, indent=4, sort_keys=True)
+            json.dump(
+                morphs.charmorph_to_mblab(morphs_to_data()), f, indent=4, sort_keys=True
+            )
         return {"FINISHED"}
 
 
@@ -104,7 +110,7 @@ class OpExportYaml(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_description = "Export current morphs to yaml file"
     filename_ext = ".yaml"
 
-    filter_glob: bpy.props.StringProperty(default="*.yaml", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.yaml", options={"HIDDEN"})
 
     @classmethod
     def poll(cls, _):
@@ -122,7 +128,7 @@ class OpImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
     bl_description = "Import morphs from yaml or json file"
     bl_options = {"UNDO"}
 
-    filter_glob: bpy.props.StringProperty(default="*.yaml;*.json", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default="*.yaml;*.json", options={"HIDDEN"})
 
     @classmethod
     def poll(cls, _):
@@ -131,7 +137,7 @@ class OpImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
     def execute(self, _):
         data = morphs.load_morph_data(self.filepath)
         if data is None:
-            self.report({'ERROR'}, "Can't recognize format")
+            self.report({"ERROR"}, "Can't recognize format")
             return {"CANCELLED"}
 
         typenames = data.get("type", [])
@@ -140,7 +146,11 @@ class OpImport(bpy.types.Operator, bpy_extras.io_utils.ImportHelper):
 
         m = mm.morpher
         typemap = {v["title"]: k for k, v in m.core.char.types.items() if "title" in v}
-        for name in (name for sublist in ([name, typemap.get(name)] for name in typenames) for name in sublist):
+        for name in (
+            name
+            for sublist in ([name, typemap.get(name)] for name in typenames)
+            for name in sublist
+        ):
             if not name:
                 continue
             if m.set_L1(name, False):

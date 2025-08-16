@@ -18,9 +18,14 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
-import os, json, collections, logging, traceback, numpy
+import collections
+import json
+import logging
+import os
+import traceback
 
 import bpy  # pylint: disable=import-error
+import numpy
 
 from . import morphs, utils
 
@@ -176,7 +181,11 @@ class Character(DataDir):
     def texture_sets(self):
         path = self.path("textures")
         if os.path.isdir(path):
-            result = [item for item in os.listdir(path) if os.path.isdir(os.path.join(path, item))]
+            result = [
+                item
+                for item in os.listdir(path)
+                if os.path.isdir(os.path.join(path, item))
+            ]
             if result:
                 result.sort()
                 return result
@@ -229,7 +238,9 @@ class Character(DataDir):
         return {k: Armature(self, k, v) for k, v in data.items()}
 
 
-AssetFold = collections.namedtuple("AssetFold", ("verts", "faces", "pos", "idx", "weights", "wmorph"))
+AssetFold = collections.namedtuple(
+    "AssetFold", ("verts", "faces", "pos", "idx", "weights", "wmorph")
+)
 AssetJoints = collections.namedtuple("AssetJoints", ("verts", "file"))
 
 
@@ -266,9 +277,10 @@ class Asset(DataDir):
         return AssetFold(
             morphs.np_ro64(z["verts"]),
             z["faces"].tolist(),
-            z["pos"], z["idx"],
+            z["pos"],
+            z["idx"],
             morphs.np_ro64(z["weights"]),
-            wmorph
+            wmorph,
         )
 
     @utils.lazyproperty
@@ -332,9 +344,16 @@ def _lazy_yaml_props(*prop_lst):
 
         cls.__init__ = new_init
         for prop in prop_lst:
-            setattr(cls, prop, utils.named_lazyprop(
-                prop, lambda self, name=prop:
-                    self.parent.get_yaml(getattr(self, "_lazy_yaml_" + name))))
+            setattr(
+                cls,
+                prop,
+                utils.named_lazyprop(
+                    prop,
+                    lambda self, name=prop: self.parent.get_yaml(
+                        getattr(self, "_lazy_yaml_" + name)
+                    ),
+                ),
+            )
         return cls
 
     return modify_class
@@ -422,12 +441,18 @@ class Library(DataDir):
         self.additional_assets = {}
 
     def char_by_name(self, name: str) -> Character:
-        return self.chars.get(name) or self.chars.get(self.char_aliases.get(name)) or empty_char
+        return (
+            self.chars.get(name)
+            or self.chars.get(self.char_aliases.get(name))
+            or empty_char
+        )
 
     def obj_char(self, obj) -> Character:
         if not obj:
             return empty_char
-        return self.char_by_name(obj.data.get("charmorph_template") or obj.get("manuellab_id"))
+        return self.char_by_name(
+            obj.data.get("charmorph_template") or obj.get("manuellab_id")
+        )
 
     def update_additional_assets(self, path):
         self.additional_assets = load_assets_dir(path)
@@ -461,7 +486,11 @@ class Library(DataDir):
                 continue
 
             if not os.path.isfile(char.blend_file()):
-                logger.error("Character %s doesn't have char file %s.", char_name, char.blend_file())
+                logger.error(
+                    "Character %s doesn't have char file %s.",
+                    char_name,
+                    char.blend_file(),
+                )
                 continue
 
             self.chars[char_name] = char
@@ -469,7 +498,11 @@ class Library(DataDir):
         t.time("Library load")
 
 
-library = Library(os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "data")))
+library = Library(
+    os.path.realpath(
+        os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "data")
+    )
+)
 
 
 def get_basis(data, mcore=None, use_char=True):
@@ -494,6 +527,8 @@ def get_basis(data, mcore=None, use_char=True):
         if not alt_topo:
             return char.np_basis
         if isinstance(alt_topo, str):
-            return library.char_by_name(data.get("charmorph_template")).get_np("morphs/alt_topo/" + alt_topo)
+            return library.char_by_name(data.get("charmorph_template")).get_np(
+                "morphs/alt_topo/" + alt_topo
+            )
 
     return utils.verts_to_numpy(data.vertices)

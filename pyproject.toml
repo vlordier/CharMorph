@@ -1,0 +1,150 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "CharMorph"
+requires-python = ">=3.11,<3.12"
+description = "Blender addon for character morphing and rigging"
+readme = "README.md"
+license = {file = "license.txt"}
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Multimedia :: Graphics :: 3D Modeling",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+indent-width = 4
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "N",   # pep8-naming
+    "S",   # flake8-bandit
+    "T20", # flake8-print
+    "SIM", # flake8-simplify
+    "RUF", # Ruff-specific rules
+]
+ignore = [
+    "E501",  # line too long, handled by formatter
+    "E722",  # bare except (common pattern in Blender addons)
+    "E721",  # type comparison with == instead of isinstance (sometimes necessary)
+    "E741",  # ambiguous variable name (l, O, I) - common in Blender UI code
+    "B007",  # loop control variable not used (sometimes intentional)
+    "B008",  # do not perform function calls in argument defaults
+    "B904",  # raise ... from ... for chaining exceptions
+    "F403",  # star import (used by yaml library)
+    "F821",  # undefined name (false positives in complex scopes)
+    "F841",  # local variable assigned but never used (sometimes intentional)
+    "S101",  # use of assert
+    "S307",  # use of eval (sometimes necessary for dynamic expressions)
+    "S310",  # audit URL open (false positives for legitimate addon updater)
+    "S323",  # insecure SSL context (necessary for addon updater functionality)
+    "T201",  # print statements (common in Blender addons)
+    "N806",  # variable in function should be lowercase (Blender uses camelCase)
+    "N802",  # function name should be lowercase (Blender API uses camelCase)
+    "N803",  # argument name should be lowercase (Blender API uses camelCase)
+    "N801",  # class name should use CapWords (Blender panels use different convention)
+    "N818",  # exception naming convention (sometimes domain-specific)
+    "N999",  # invalid module name (addon folder names may not follow PEP8)
+    "RUF012", # mutable class attributes should be annotated with ClassVar
+    "RUF013", # implicit optional (avoid for compatibility)
+    "RUF005", # consider unpacking instead of concatenation (sometimes less clear)
+    "C401",  # unnecessary generator (sometimes clearer)
+    "C408",  # unnecessary list/dict call (sometimes clearer for empty containers)
+    "UP008",  # use super() instead of super(__class__, self) - compatibility
+    "UP038",  # use X | Y instead of (X, Y) in isinstance - keep for readability
+    "SIM102", # combine if statements (sometimes less readable)
+    "SIM103", # return condition directly (sometimes less clear)
+    "SIM105", # use contextlib.suppress (sometimes clearer as try-except)
+    "SIM108", # use ternary operator (sometimes less readable)
+    "SIM110", # use all/any instead of for loop (sometimes less clear)
+    "SIM118", # use key in dict instead of key in dict.keys() (sometimes intentional)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]  # unused imports in __init__.py
+"**/test_*.py" = ["S101"]  # allow assert in tests
+"addon_updater*.py" = ["SIM115", "SIM108", "SIM113", "S110", "N813"]  # addon updater has specific patterns
+"lib/yaml/*.py" = ["F405", "UP031", "F403", "F401", "F841", "SIM108", "SIM105", "SIM110", "SIM113", "SIM115", "S110"]  # yaml library has third party patterns
+"**/vg_calc.py" = ["SIM105", "SIM108"]  # vertex group calc has specific patterns
+"**/file_io.py" = ["SIM108"]  # file io has ternary patterns that are clearer as if-else
+"assets.py" = ["SIM105"]  # assets.py has contextlib patterns
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.mypy]
+python_version = "3.11"
+exclude = "(?x)^(backups/|tmp/|dev/|demo/|lib/yaml)"
+ignore_missing_imports = true
+disable_error_code = ["valid-type"]
+no_strict_optional = true
+warn_return_any = false
+warn_unused_configs = true
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = false
+disallow_untyped_decorators = false
+no_implicit_optional = false
+warn_redundant_casts = false
+warn_unused_ignores = false
+warn_no_return = false
+warn_unreachable = false
+strict_equality = false
+ignore_errors = false  # Enable type checking (mypy currently disabled in pre-commit)
+
+# Blender-specific modules
+[[tool.mypy.overrides]]
+module = [
+    "bpy.*",
+    "bmesh.*",
+    "mathutils.*",
+    "bgl.*",
+    "blf.*",
+    "gpu.*",
+    "aud.*",
+]
+ignore_missing_imports = true
+
+[tool.pylint.main]
+ignore-paths = ["lib/yaml"]
+
+[tool.pylint.messages_control]
+disable = [
+    "c-extension-no-member",      # Suppress errors when using bpy imports
+    "invalid-name",               # Blender has its own naming conventions that doesn't match with pylint ones
+    "too-few-public-methods",     # Subclasses of Blender classes sometimes require too few public methods
+    "too-many-ancestors",         # It's not my fault that yaml uses so many ancestors
+    "no-self-use",               # self is often not used in methods that are meant to be overriden. And trying to convert them to static result in arguments-differ error
+    "eval-used",                 # I believe I use eval() in very safe way
+    "multiple-imports",
+    "missing-module-docstring",
+    "missing-class-docstring",
+    "missing-function-docstring",
+]
+
+[tool.pylint.design]
+max-attributes = 10    # I'll try to use less attributes in future, but let's raise a little for now
+max-locals = 20        # Such complex project with some performance-critical parts really needs max-locals to be raised a little bit
+
+[tool.pylint.format]
+max-line-length = 120  # Let's raise line length limitations a little in our era of wide screens
+
+[tool.pyupgrade]
+py311-plus = true

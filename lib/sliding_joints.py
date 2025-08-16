@@ -23,10 +23,14 @@
 # https://www.youtube.com/watch?v=c7csuy-09k8
 #
 
-import re, math, logging
+import logging
+import math
+import re
 
 import bpy  # pylint: disable=import-error
-from rna_prop_ui import rna_idprop_ui_create  # pylint: disable=import-error, no-name-in-module
+from rna_prop_ui import (
+    rna_idprop_ui_create,  # pylint: disable=import-error, no-name-in-module
+)
 
 from . import charlib, utils
 
@@ -59,13 +63,21 @@ class SJCalc:
             joints = self._rig_joints(self.rig_name)
             if joints:
                 self.influence = {
-                    self.rig_name:
-                    {k: v for k, v in ((k, self._get_influence(v)) for k, v in joints.items()) if v is not None}
+                    self.rig_name: {
+                        k: v
+                        for k, v in (
+                            (k, self._get_influence(v)) for k, v in joints.items()
+                        )
+                        if v is not None
+                    }
                 }
         else:
             self.influence = {
-                name: {k: self._calc_influence(v) for k, v in rig.sliding_joints.items()}
-                for name, rig in self.char.armature.items() if rig.sliding_joints
+                name: {
+                    k: self._calc_influence(v) for k, v in rig.sliding_joints.items()
+                }
+                for name, rig in self.char.armature.items()
+                if rig.sliding_joints
             }
 
     def _rig_joints(self, rig):
@@ -74,7 +86,9 @@ class SJCalc:
     def _calc_avg_dists(self, vert_pairs):
         if not vert_pairs:
             return 1
-        return sum((self.get_co(a) - self.get_co(b)).length for a, b in vert_pairs) / len(vert_pairs)
+        return sum(
+            (self.get_co(a) - self.get_co(b)).length for a, b in vert_pairs
+        ) / len(vert_pairs)
 
     def _calc_influence(self, data):
         result = data.get("influence")
@@ -138,10 +152,12 @@ class SJCalc:
 
         return bpy.props.FloatProperty(
             name="_".join((rig, name)),
-            min=0, soft_max=0.2, max=1.0,
+            min=0,
+            soft_max=0.2,
+            max=1.0,
             precision=3,
             get=lambda _: influence.get(name, 0),
-            set=setter
+            set=setter,
         )
 
     def rig_joints(self, rig):
@@ -150,7 +166,11 @@ class SJCalc:
         return rig, self._rig_joints(rig)
 
     def props(self):
-        return (self._prop(rig, influence, name) for rig, influence in self.influence.items() for name in influence)
+        return (
+            self._prop(rig, influence, name)
+            for rig, influence in self.influence.items()
+            for name in influence
+        )
 
 
 def create(context, upper_bone, lower_bone, side):
@@ -251,7 +271,11 @@ def finalize(rig, upper_bone, lower_bone, side, influence):
 
     def replace_tweak(bone):
         for c in bone.constraints:
-            if c.type == "COPY_TRANSFORMS" and c.target == rig and c.subtarget == old_tweak:
+            if (
+                c.type == "COPY_TRANSFORMS"
+                and c.target == rig
+                and c.subtarget == old_tweak
+            ):
                 c.subtarget = tweak_name
 
     replace_tweak(bones[f"DEF-{lower_bone}{side}"])

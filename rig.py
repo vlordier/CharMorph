@@ -18,12 +18,14 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
-import logging, json
+import json
+import logging
 
 import bpy  # pylint: disable=import-error
 
-from .lib import rigging, utils, drivers
-from .common import manager as mm, MorpherCheckOperator
+from .common import MorpherCheckOperator
+from .common import manager as mm
+from .lib import drivers, rigging, utils
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +36,12 @@ def add_rig(ui):
     if not conf:
         raise rigging.RigException("Rig not found")
 
-    if (not ui.rig_manual_joints or not ui.rig_manual_weights) and not m.core.check_vertex_count():
+    if (
+        not ui.rig_manual_joints or not ui.rig_manual_weights
+    ) and not m.core.check_vertex_count():
         raise rigging.RigException(
-            f"Vertex count mismatch: {len(m.core.obj.data.vertices)} != {len(m.core.char.np_basis)}")
+            f"Vertex count mismatch: {len(m.core.obj.data.vertices)} != {len(m.core.char.np_basis)}"
+        )
 
     old_handler = m.rig_handler
     rig = m.add_rig(conf)
@@ -56,11 +61,15 @@ def add_rig(ui):
 
         if conf.drivers:
             drivers.dimport(
-                utils.parse_file(m.core.char.path(conf.drivers), json.load, {}), False,
-                char=m.core.obj, rig=m.rig_handler.obj)
+                utils.parse_file(m.core.char.path(conf.drivers), json.load, {}),
+                False,
+                char=m.core.obj,
+                rig=m.rig_handler.obj,
+            )
 
-        m.rig_handler.obj.data["charmorph_template"] =\
+        m.rig_handler.obj.data["charmorph_template"] = (
             m.core.char.name or m.core.obj.data.get("charmorph_template", "")
+        )
         m.rig_handler.obj.data["charmorph_rig_type"] = conf.name
         m.core.obj.data["charmorph_rig_type"] = conf.name
 
@@ -137,28 +146,35 @@ class OpUnrig(MorpherCheckOperator):
 class UIProps:
     rig: bpy.props.EnumProperty(
         name="Rig",
-        items=lambda _ui, _ctx: [(name, rig.title, rig.description) for name, rig in mm.morpher.core.char.armature.items()],
-        description="Rigging options")
+        items=lambda _ui, _ctx: [
+            (name, rig.title, rig.description)
+            for name, rig in mm.morpher.core.char.armature.items()
+        ],
+        description="Rigging options",
+    )
     rig_manual_sculpt: bpy.props.BoolProperty(
         name="Manual edit/sculpt",
         default=False,
         description="Enable it if you want changes outside CharMorph's morphing panel "
-                    "(i.e. Blender's edit or sculpt mode) to affect character rig")
+        "(i.e. Blender's edit or sculpt mode) to affect character rig",
+    )
     rig_manual_joints: bpy.props.BoolProperty(
         name="Manual joints",
         default=False,
-        description="Use joint_* vertex groups for joint positions")
+        description="Use joint_* vertex groups for joint positions",
+    )
     rig_manual_weights: bpy.props.BoolProperty(
         name="Manual weights",
         default=False,
-        description="Use this if you already have manual weight painting for your character")
+        description="Use this if you already have manual weight painting for your character",
+    )
 
 
 class CHARMORPH_PT_Rig(bpy.types.Panel):
     bl_label = "Rig"
     bl_parent_id = "VIEW3D_PT_CharMorph"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 9
 

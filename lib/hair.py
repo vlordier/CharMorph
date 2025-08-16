@@ -1,4 +1,3 @@
-
 # ##### BEGIN GPL LICENSE BLOCK #####
 #
 #  This program is free software; you can redistribute it and/or
@@ -18,13 +17,15 @@
 # ##### END GPL LICENSE BLOCK #####
 #
 # Copyright (C) 2021-2022 Michael Vigovsky
-import logging, numpy
+import logging
 
 import bpy  # pylint: disable=import-error
+import numpy
 
 from . import fit_calc, utils
 
 logger = logging.getLogger(__name__)
+
 
 def np_particles_data(obj, particles, precision=numpy.float32):
     cnt = numpy.empty(len(particles), dtype=numpy.uint8)
@@ -41,10 +42,10 @@ def np_particles_data(obj, particles, precision=numpy.float32):
     tmp = numpy.empty(mx * 3 + 3, dtype=precision)
     i = 0
     for p in particles:
-        t2 = tmp[:len(p.hair_keys) * 3]
+        t2 = tmp[: len(p.hair_keys) * 3]
         p.hair_keys.foreach_get("co_local", t2)
         t2 = t2[3:].reshape((-1, 3))
-        data[i:i + len(t2)] = t2
+        data[i : i + len(t2)] = t2
         i += len(t2)
 
     utils.np_matrix_transform(data, obj.matrix_world.inverted())
@@ -61,7 +62,9 @@ def export_hair(obj, psys_idx, filepath, precision):
     with bpy.context.temp_override(object=obj):
         if not is_global:
             bpy.ops.particle.disconnect_hair()
-        numpy.savez_compressed(filepath, **np_particles_data(obj, psys.particles, precision))
+        numpy.savez_compressed(
+            filepath, **np_particles_data(obj, psys.particles, precision)
+        )
         if not is_global:
             bpy.ops.particle.connect_hair()
 
@@ -81,13 +84,13 @@ def update_hair(obj, cnts, morphed):
     t.time("disconnect")
     try:
         pos = 0
-        for p, cnt in zip(psys.particles, cnts):
+        for p, cnt in zip(psys.particles, cnts, strict=False):
             if len(p.hair_keys) != cnt + 1:
                 if not have_mismatch:
                     logger.error("Particle mismatch %d %d", len(p.hair_keys), cnt)
                     have_mismatch = True
                 continue
-            marr = morphed[pos:pos + cnt + 1]
+            marr = morphed[pos : pos + cnt + 1]
             marr[0] = p.hair_keys[0].co_local
             pos += cnt
             p.hair_keys.foreach_set("co_local", marr.reshape(-1))
@@ -100,7 +103,7 @@ def update_hair(obj, cnts, morphed):
 
 
 class HairData:
-    __slots__ = "cnts", "data", "binding"
+    __slots__ = "binding", "cnts", "data"
     cnts: numpy.ndarray
     data: numpy.ndarray
     binding: fit_calc.FitBinding
@@ -129,7 +132,9 @@ class HairFitter(fit_calc.MorpherFitCalculator):
             if isinstance(data, HairData):
                 return data
 
-        z = self.mcore.char.get_np(f"hairstyles/{psys.settings.get('charmorph_hairstyle','')}.npz")
+        z = self.mcore.char.get_np(
+            f"hairstyles/{psys.settings.get('charmorph_hairstyle', '')}.npz"
+        )
         if z is None:
             logger.error("Hairstyle npz file is not found")
             return None
@@ -179,7 +184,9 @@ class HairFitter(fit_calc.MorpherFitCalculator):
 
         obj.particle_systems.active_index = idx
 
-        restore_modifiers = utils.disable_modifiers(obj, lambda m: m.type == "SHRINKWRAP")
+        restore_modifiers = utils.disable_modifiers(
+            obj, lambda m: m.type == "SHRINKWRAP"
+        )
         try:
             update_hair(obj, hd.cnts, hd.get_morphed(self.get_diff_hair()))
         finally:

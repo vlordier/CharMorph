@@ -18,12 +18,15 @@
 #
 # Copyright (C) 2020 Michael Vigovsky
 
-import logging, random
-import bpy, bmesh # pylint: disable=import-error
+import logging
+import random
 
+import bmesh  # pylint: disable=import-error
+import bpy
+
+from . import assets, common
 from .lib import utils
-from .lib.charlib import library, empty_char
-from . import common, assets
+from .lib.charlib import empty_char, library
 
 logger = logging.getLogger(__name__)
 
@@ -46,10 +49,14 @@ def apply_hair_color(mat, hair_color):
     settings = library.hair_colors.get(hair_color)
     if settings and settings["type"] == "ShaderNodeBsdfHairPrincipled":
         hair_node.parametrization = settings.get("parametrization", "MELANIN")
-        hair_node.inputs[0].default_value = utils.parse_color(settings.get("color", [0, 0, 0]))
+        hair_node.inputs[0].default_value = utils.parse_color(
+            settings.get("color", [0, 0, 0])
+        )
         hair_node.inputs[1].default_value = settings.get("melanin", 0)
         hair_node.inputs[2].default_value = settings.get("melanin_redness", 0)
-        hair_node.inputs[3].default_value = utils.parse_color(settings.get("tint", [1, 1, 1]))
+        hair_node.inputs[3].default_value = utils.parse_color(
+            settings.get("tint", [1, 1, 1])
+        )
         hair_node.inputs[4].default_value = settings.get("absorption_coeff", [0, 0, 0])
         hair_node.inputs[5].default_value = settings.get("roughness", 0)
         hair_node.inputs[6].default_value = settings.get("radial_roughness", 0)
@@ -58,7 +65,9 @@ def apply_hair_color(mat, hair_color):
         hair_node.inputs[9].default_value = settings.get("offset", 0)
         hair_node.inputs[10].default_value = settings.get("random_color", 0)
         hair_node.inputs[11].default_value = settings.get("random_roughness", 0)
-        mat.diffuse_color = utils.parse_color(settings.get("viewport_color", [0.01, 0.01, 0.01]))
+        mat.diffuse_color = utils.parse_color(
+            settings.get("viewport_color", [0.01, 0.01, 0.01])
+        )
     else:
         mat.diffuse_color = (0.01, 0.01, 0.01, 1)
 
@@ -90,12 +99,18 @@ def attach_scalp(char, obj):
 def create_scalp(name, char, vgi):
     vmap = {}
     verts = []
-    for mv, bv in zip(char.data.vertices, common.manager.get_basis(char)):
+    for mv, bv in zip(char.data.vertices, common.manager.get_basis(char), strict=False):
         for g in mv.groups:
             if g.group == vgi:
                 vmap[mv.index] = len(verts)
                 verts.append(bv)
-    edges = [(v1, v2) for v1, v2 in ((vmap.get(e.vertices[0]), vmap.get(e.vertices[1])) for e in char.data.edges) if v1 is not None and v2 is not None]
+    edges = [
+        (v1, v2)
+        for v1, v2 in (
+            (vmap.get(e.vertices[0]), vmap.get(e.vertices[1])) for e in char.data.edges
+        )
+        if v1 is not None and v2 is not None
+    ]
     faces = []
     for f in char.data.polygons:
         face = []
@@ -134,12 +149,12 @@ def create_default_hair(context, obj, char, scalp):
     if scalp and vg:
         obj = create_scalp("hair_default", obj, obj.vertex_groups[vg].index)
 
-    hair = obj.modifiers.new("hair_default", 'PARTICLE_SYSTEM').particle_system
+    hair = obj.modifiers.new("hair_default", "PARTICLE_SYSTEM").particle_system
 
     s = hair.settings
     s.hair_length = char.default_hair_length
-    s.type = 'HAIR'
-    s.child_type = 'INTERPOLATED'
+    s.type = "HAIR"
+    s.child_type = "INTERPOLATED"
     s.create_long_hair_children = True
     s.root_radius = 0.01
     s.material = get_material_slot(obj, "hair_default", wm.charmorph_ui.hair_color)
@@ -218,7 +233,11 @@ class OpCreateHair(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode == "OBJECT" and context.object and context.object.type == "MESH"
+        return (
+            context.mode == "OBJECT"
+            and context.object
+            and context.object.type == "MESH"
+        )
 
     def execute(self, context):
         ui = context.window_manager.charmorph_ui
@@ -267,9 +286,12 @@ class OpCreateHair(bpy.types.Operator):
         override = {
             "object": obj,
             "selected_editable_objects": [dst_obj],
-            "particle_system": src_psys}
+            "particle_system": src_psys,
+        }
         with context.temp_override(**override):
-            bpy.ops.particle.copy_particle_systems(remove_target_particles=False, use_active=True)
+            bpy.ops.particle.copy_particle_systems(
+                remove_target_particles=False, use_active=True
+            )
         override["object"] = dst_obj
         if do_scalp:
             with context.temp_override(**override):
@@ -331,7 +353,10 @@ class OpRecolorHair(bpy.types.Operator):
         s = obj.particle_systems.active.settings
         slot = s.material
         if 0 <= slot <= len(obj.data.materials):
-            apply_hair_color(obj.data.materials[slot - 1], context.window_manager.charmorph_ui.hair_color)
+            apply_hair_color(
+                obj.data.materials[slot - 1],
+                context.window_manager.charmorph_ui.hair_color,
+            )
         else:
             s.material = get_material_slot(context, obj, "hair")
         return {"FINISHED"}
@@ -353,29 +378,29 @@ def get_hairstyles(_, context):
 class UIProps:
     hair_scalp: bpy.props.BoolProperty(
         name="Use scalp mesh",
-        description="Use scalp mesh as emitter instead of whole body")
+        description="Use scalp mesh as emitter instead of whole body",
+    )
     hair_shrinkwrap: bpy.props.BoolProperty(
         name="Use shrinkwrap",
         description="Use shrinkwrap modifier for scalp mesh",
-        default=True)
+        default=True,
+    )
     hair_deform: bpy.props.BoolProperty(
-        name="Live deform",
-        description="Refit hair in real time (slower than clothing)")
+        name="Live deform", description="Refit hair in real time (slower than clothing)"
+    )
     hair_color: bpy.props.EnumProperty(
-        name="Hair color",
-        description="Hair color",
-        items=get_hair_colors)
+        name="Hair color", description="Hair color", items=get_hair_colors
+    )
     hair_style: bpy.props.EnumProperty(
-        name="Hairstyle",
-        description="Hairstyle",
-        items=get_hairstyles)
+        name="Hairstyle", description="Hairstyle", items=get_hairstyles
+    )
 
 
 class CHARMORPH_PT_Hair(bpy.types.Panel):
     bl_label = "Hair"
     bl_parent_id = "VIEW3D_PT_CharMorph"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_options = {"DEFAULT_CLOSED"}
     bl_order = 8
 
@@ -387,7 +412,8 @@ class CHARMORPH_PT_Hair(bpy.types.Panel):
         l = self.layout
         for prop in UIProps.__annotations__:  # pylint: disable=no-member
             if (prop == "hair_shrinkwrap" and not char.hair_shrinkwrap) or (
-                    prop == "hair_scalp" and char.force_hair_scalp):
+                prop == "hair_scalp" and char.force_hair_scalp
+            ):
                 continue
             l.prop(ui, prop)
         l.operator("charmorph.hair_create")

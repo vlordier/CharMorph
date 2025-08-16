@@ -18,7 +18,8 @@
 #
 # Copyright (C) 2020-2022 Michael Vigovsky
 
-import logging, json
+import logging
+
 import bpy  # pylint: disable=import-error
 
 from . import prefs
@@ -92,12 +93,19 @@ class Manager:
 
         m.create_charmorphs_L2()
 
-        if not ui.morph_category.startswith("<") and ui.morph_category not in m.categories:
+        if (
+            not ui.morph_category.startswith("<")
+            and ui.morph_category not in m.categories
+        ):
             ui.morph_category = "<None>"
 
     def _get_old_storage(self, obj):
         for m in (self.morpher, self.old_morpher):
-            if m and hasattr(m.core, "storage") and m.core.char is charlib.library.obj_char(obj):
+            if (
+                m
+                and hasattr(m.core, "storage")
+                and m.core.char is charlib.library.obj_char(obj)
+            ):
                 if m.core.storage:
                     return m.core.storage
         return None
@@ -129,7 +137,9 @@ class Manager:
         self.old_morpher = None
         if self.morpher is not morpher.null_morpher:
             force_recreate = False
-            if undoredo and isinstance(self.morpher.core, morpher_cores.ShapeKeysMorpher):
+            if undoredo and isinstance(
+                self.morpher.core, morpher_cores.ShapeKeysMorpher
+            ):
                 logger.debug("Resetting morpher because of undo/redo")
                 force_recreate = True
             elif not self.morpher.check_obj():
@@ -150,9 +160,12 @@ class Manager:
 
         if obj.type == "MESH":
             asset = None
-            if (obj.parent and obj.parent.type == "MESH"
-                    and "charmorph_fit_id" in obj.data
-                    and "charmorph_template" not in obj.data):
+            if (
+                obj.parent
+                and obj.parent.type == "MESH"
+                and "charmorph_fit_id" in obj.data
+                and "charmorph_template" not in obj.data
+            ):
                 asset = obj
                 obj = obj.parent
             if asset:
@@ -204,17 +217,17 @@ class OpMorphCharacter(bpy.types.Operator):
 
     def modal(self, _, event):
         if not undo_handler.dragging:
-            return {'FINISHED'}
-        if event.value == 'RELEASE':
+            return {"FINISHED"}
+        if event.value == "RELEASE":
             msg = undo_handler.finish()
             if undo_push and _get_undo_mode() == "A":
                 undo_push(message=msg)
 
-        return {'PASS_THROUGH'}
+        return {"PASS_THROUGH"}
 
     def invoke(self, context, _):
         context.window_manager.modal_handler_add(self)
-        return {'RUNNING_MODAL'}
+        return {"RUNNING_MODAL"}
 
 
 def register():

@@ -1,7 +1,12 @@
-import bpy  # pylint: disable=import-error
-
 VARS_DRIVER = ("expression", "type", "use_self")
-VARS_TARGET = ("context_property", "bone_target", "data_path", "rotation_mode", "transform_space", "transform_type")
+VARS_TARGET = (
+    "context_property",
+    "bone_target",
+    "data_path",
+    "rotation_mode",
+    "transform_space",
+    "transform_type",
+)
 
 cm_map = {}
 
@@ -28,10 +33,13 @@ def target_data(t):
 
 
 def variables_data(item):
-    return {v.name: {
+    return {
+        v.name: {
             "type": v.type,
             "targets": [target_data(t) for t in v.targets],
-        } for v in item}
+        }
+        for v in item
+    }
 
 
 def driver_data(d):
@@ -44,22 +52,29 @@ def get_drivers(item):
     ad = item.animation_data
     if not ad:
         return {}
-    return [{
+    return [
+        {
             "data_path": d.data_path,
             "array_index": d.array_index,
             "driver": driver_data(d.driver),
-        } for d in item.animation_data.drivers]
+        }
+        for d in item.animation_data.drivers
+    ]
 
 
 def driver_items(name, obj):
-    d = [m for m in (
+    d = [
+        m
+        for m in (
             (name, get_drivers(obj)),
-            (name+".data", get_drivers(obj.data)),
-        ) if m[1]]
+            (name + ".data", get_drivers(obj.data)),
+        )
+        if m[1]
+    ]
     if obj.type == "MESH":
         item = get_drivers(obj.data.shape_keys)
         if item:
-            d.append((name+".data.shape_keys", item))
+            d.append((name + ".data.shape_keys", item))
     return d
 
 
@@ -67,7 +82,9 @@ def export(**args):
     try:
         for k, v in args.items():
             cm_map[v.name] = k
-        return dict(it for m in (driver_items(k, v) for k, v in args.items()) for it in m)
+        return dict(
+            it for m in (driver_items(k, v) for k, v in args.items()) for it in m
+        )
     finally:
         cm_map.clear()
 
@@ -113,7 +130,7 @@ def fill_variable(t, d):
     dt = d["targets"]
     if len(t.targets) != len(dt):
         raise DriverException("Target count mismatch")
-    for dst, src in zip(t.targets, dt):
+    for dst, src in zip(t.targets, dt, strict=False):
         fill_target(dst, src)
 
 
