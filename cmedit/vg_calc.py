@@ -280,7 +280,13 @@ class VGCalculator:
             w * offs for w in weights_back
         ]
 
-        return {item[1]: weight for item, weight in zip(lst, weights, strict=False)}
+        return dict(
+            zip(
+                [tup[1] for tup in lst],
+                barycentric_weight_calc([tup[0] for tup in lst], co),
+                strict=False,
+            )
+        )
 
     def calc_cu(self, co):
         lst = self.vg_full.get(self.cur_name)

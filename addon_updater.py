@@ -224,7 +224,7 @@ class SingletonUpdater:
         elif type(tuple_values) is not tuple:
             try:
                 tuple(tuple_values)
-            except:
+            except TypeError:
                 raise ValueError("current_version must be a tuple of integers")
         for i in tuple_values:
             if type(i) is not int:
@@ -850,9 +850,7 @@ class SingletonUpdater:
 
         # Save the date for future reference.
         now = datetime.now()
-        self._json["backup_date"] = "{m}-{d}-{yr}".format(
-            m=now.strftime("%B"), d=now.day, yr=now.year
-        )
+        self._json["backup_date"] = f"{now.strftime('%B')}-{now.day}-{now.year}"
         self.save_updater_json()
 
     def restore_backup(self):
@@ -959,8 +957,8 @@ class SingletonUpdater:
             return -1
 
         if self._subfolder_path:
-            self._subfolder_path.replace("/", os.path.sep)
-            self._subfolder_path.replace("\\", os.path.sep)
+            self._subfolder_path = self._subfolder_path.replace("/", os.path.sep)
+            self._subfolder_path = self._subfolder_path.replace("\\", os.path.sep)
 
         # Either directly in root of zip/one subfolder, or use specified path.
         if not os.path.isfile(os.path.join(unpath, "__init__.py")):

@@ -78,7 +78,7 @@ ignore = [
 "__init__.py" = ["F401"]  # unused imports in __init__.py
 "**/test_*.py" = ["S101"]  # allow assert in tests
 "addon_updater*.py" = ["SIM115", "SIM108", "SIM113", "S110", "N813"]  # addon updater has specific patterns
-"lib/yaml/*.py" = ["F405", "UP031"]  # yaml library uses star imports and old formatting
+"lib/yaml/*.py" = ["F405", "UP031", "F403", "F401", "F841", "SIM108", "SIM105", "SIM110", "SIM113", "SIM115", "S110"]  # yaml library has third party patterns
 "**/vg_calc.py" = ["SIM105", "SIM108"]  # vertex group calc has specific patterns
 "**/file_io.py" = ["SIM108"]  # file io has ternary patterns that are clearer as if-else
 "assets.py" = ["SIM105"]  # assets.py has contextlib patterns
@@ -107,7 +107,7 @@ warn_unused_ignores = false
 warn_no_return = false
 warn_unreachable = false
 strict_equality = false
-ignore_errors = true
+ignore_errors = false  # Enable type checking (mypy currently disabled in pre-commit)
 
 # Blender-specific modules
 [[tool.mypy.overrides]]
@@ -145,26 +145,6 @@ max-locals = 20        # Such complex project with some performance-critical par
 
 [tool.pylint.format]
 max-line-length = 120  # Let's raise line length limitations a little in our era of wide screens
-
-[tool.flake8]
-max-line-length = 120
-ignore = [
-    "F722",  # flake8 doesn't understand Blender's property annotations
-    "W503",  # WTF W503 and W504 contradict each other
-    "F821",  # Very strange
-    "E401",
-    "E741",
-]
-exclude = ["lib/yaml", "tmp", "dev", "demo", "backups"]
-
-[tool.pyright]
-reportMissingImports = false
-exclude = ["lib/yaml", "tmp", "dev", "demo", "backups"]
-pythonVersion = "3.11"
-
-[tool.pycodestyle]
-max-line-length = 120
-exclude = ["lib/yaml", "tmp", "dev", "demo", "backups"]
 
 [tool.pyupgrade]
 py311-plus = true
