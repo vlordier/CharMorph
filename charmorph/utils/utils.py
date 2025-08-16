@@ -49,23 +49,47 @@ generative_modifiers = frozenset(
     )
 )
 
-# YAML stuff
+# YAML stuff - optimized for speed using fastest loaders available
+#
+# Performance hierarchy (fastest to slowest):
+# 1. PyYAML + LibYAML C bindings (CDumper/CSafeLoader) - 100-400x faster than pure Python
+# 2. PyYAML pure Python implementation (Dumper/SafeLoader) - standard Python YAML
+# 3. Bundled YAML library (fallback for environments without PyYAML)
+#
+# The CSafeLoader provides both speed and security by preventing arbitrary code execution.
 
 try:
+    # Try to use fastest PyYAML with LibYAML C bindings
+    from yaml import CDumper as FastDumper
     from yaml import CSafeLoader as SafeLoader
-    from yaml import Dumper
     from yaml import dump as ydump
     from yaml import load as yload
+
+    _yaml_engine = "PyYAML + LibYAML C bindings"
+    logger.debug("Using PyYAML with fast LibYAML C bindings")
 except ImportError:
-    from .yaml import Dumper, SafeLoader
-    from .yaml import dump as ydump
-    from .yaml import load as yload
+    try:
+        # Fallback to regular PyYAML (slower but still standard)
+        from yaml import Dumper as FastDumper
+        from yaml import SafeLoader
+        from yaml import dump as ydump
+        from yaml import load as yload
 
-    logger.debug("Using bundled yaml library!")
+        _yaml_engine = "PyYAML (pure Python)"
+        logger.debug("Using PyYAML pure Python implementation")
+    except ImportError:
+        # Final fallback to bundled yaml library
+        from ..third_party.yaml import Dumper as FastDumper
+        from ..third_party.yaml import SafeLoader
+        from ..third_party.yaml import dump as ydump
+        from ..third_party.yaml import load as yload
+
+        _yaml_engine = "bundled YAML library"
+        logger.debug("Using bundled yaml library!")
 
 
-# set some yaml styles
-class MyDumper(Dumper):
+# set some yaml styles - using fastest dumper as base
+class MyDumper(FastDumper):
     pass
 
 
@@ -81,11 +105,18 @@ MyDumper.add_representer(
 
 
 def load_yaml(data):
+    """Load YAML data using the fastest available loader."""
     return yload(data, Loader=SafeLoader)
 
 
 def dump_yaml(data, f):
+    """Dump YAML data using the fastest available dumper."""
     return ydump(data, f, Dumper=MyDumper)
+
+
+def get_yaml_engine_info():
+    """Get information about the currently used YAML engine."""
+    return _yaml_engine
 
 
 class ObjTracker:
